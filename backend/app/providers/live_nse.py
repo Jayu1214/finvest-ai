@@ -1,6 +1,8 @@
 import json
 import time
+import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, List, Optional
 from app.providers.adapters import MarketDataProvider, DevSampleProvider
@@ -31,7 +33,7 @@ def _fetch_yahoo_chart(ticker: str, range_str: str = "1y", interval: str = "1d")
         headers={"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"},
     )
     try:
-        with urllib.request.urlopen(req, timeout=4.5) as resp:
+        with urllib.request.urlopen(req, timeout=4.0) as resp:
             payload = json.loads(resp.read().decode("utf-8"))
         result = payload.get("chart", {}).get("result")
         if result and len(result) > 0:
@@ -42,7 +44,7 @@ def _fetch_yahoo_chart(ticker: str, range_str: str = "1y", interval: str = "1d")
 
 
 class LiveNSEMarketProvider(MarketDataProvider):
-    """Fetches real-time / 15-min delayed NSE & BSE quotes and OHLCV candles with 60s TTL cache and fallback."""
+    """Fetches real-time / 15-min delayed NSE & BSE quotes and OHLCV candles concurrently with 60s TTL cache."""
     provider_name = "LiveNSEMarketProvider (Yahoo Finance NSE/BSE Feed)"
 
     def __init__(self, fallback: DevSampleProvider, ttl_seconds: int = 60):
@@ -59,21 +61,19 @@ class LiveNSEMarketProvider(MarketDataProvider):
             return self._cache["indices"]
 
         base_indices = self.fallback.get_indices()
-        updated: List[Dict[str, Any]] = []
         ts_now = _now_ist()
-        live_hits = 0
 
-        for idx in base_indices:
+        def fetch_one_index(idx: Dict[str, Any]) -> Dict[str, Any]:
             y_sym = YAHOO_INDEX_SYMBOLS.get(idx["symbol"])
             chart = _fetch_yahoo_chart(y_sym, range_str="5d", interval="1d") if y_sym else None
             if chart and "meta" in chart:
                 meta = chart["meta"]
                 price = float(meta.get("regularMarketPrice") or idx["value"])
-                prev = float(meta.get("chartPreviousClose") or meta.get("previousClose") or idx["prev_close"] if "prev_close" in idx else price)
+                fallback_prev = idx.get("prev_close", price)
+                prev = float(meta.get("chartPreviousClose") or meta.get("previousClose") or fallback_prev)
                 chg = round(price - prev, 2)
                 chg_pct = round((chg / prev) * 100.0, 2) if prev else idx["change_pct"]
-                live_hits += 1
-                updated.append({
+                return {
                     **idx,
                     "value": round(price, 2),
                     "change": chg,
@@ -82,17 +82,18 @@ class LiveNSEMarketProvider(MarketDataProvider):
                     "low": round(float(meta.get("regularMarketDayLow") or price), 2),
                     "source_attribution": "LIVE NSE/BSE FEED (Yahoo Finance Market Data)",
                     "as_of_timestamp": ts_now,
-                })
-            else:
-                updated.append({
-                    **idx,
-                    "source_attribution": "HYBRID FALLBACK (Exchange Snapshot)",
-                    "as_of_timestamp": ts_now,
-                })
+                }
+            return {
+                **idx,
+                "source_attribution": "HYBRID FALLBACK (Exchange Snapshot)",
+                "as_of_timestamp": ts_now,
+            }
 
-        if live_hits > 0:
-            self._cache["indices"] = updated
-            self._cache_ts["indices"] = time.time()
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            updated = list(pool.map(fetch_one_index, base_indices))
+
+        self._cache["indices"] = updated
+        self._cache_ts["indices"] = time.time()
         return updated
 
     def get_stocks(self) -> List[Dict[str, Any]]:
@@ -100,21 +101,17 @@ class LiveNSEMarketProvider(MarketDataProvider):
             return self._cache["stocks"]
 
         base_stocks = self.fallback.get_stocks()
-        updated: List[Dict[str, Any]] = []
         ts_now = _now_ist()
-        live_hits = 0
 
-        for s in base_stocks:
-            y_sym = f"{s['symbol']}.NS"
-            chart = _fetch_yahoo_chart(y_sym, range_str="5d", interval="1d")
+        def fetch_one_stock(s: Dict[str, Any]) -> Dict[str, Any]:
+            chart = _fetch_yahoo_chart(f"{s['symbol']}.NS", range_str="5d", interval="1d")
             if chart and "meta" in chart:
                 meta = chart["meta"]
                 price = float(meta.get("regularMarketPrice") or s["last_price"])
                 prev = float(meta.get("chartPreviousClose") or meta.get("previousClose") or s["prev_close"])
                 vol = int(meta.get("regularMarketVolume") or s["volume"])
                 chg_pct = round(((price - prev) / prev) * 100.0, 2) if prev else s["day_change_pct"]
-                live_hits += 1
-                updated.append({
+                return {
                     **s,
                     "last_price": round(price, 2),
                     "prev_close": round(prev, 2),
@@ -122,17 +119,18 @@ class LiveNSEMarketProvider(MarketDataProvider):
                     "volume": vol,
                     "source_attribution": "LIVE NSE FEED (Yahoo Finance .NS)",
                     "as_of_timestamp": ts_now,
-                })
-            else:
-                updated.append({
-                    **s,
-                    "source_attribution": "HYBRID FALLBACK (NSE/BSE Reference)",
-                    "as_of_timestamp": ts_now,
-                })
+                }
+            return {
+                **s,
+                "source_attribution": "HYBRID FALLBACK (NSE/BSE Reference)",
+                "as_of_timestamp": ts_now,
+            }
 
-        if live_hits > 0:
-            self._cache["stocks"] = updated
-            self._cache_ts["stocks"] = time.time()
+        with ThreadPoolExecutor(max_workers=10) as pool:
+            updated = list(pool.map(fetch_one_stock, base_stocks))
+
+        self._cache["stocks"] = updated
+        self._cache_ts["stocks"] = time.time()
         return updated
 
     def get_ohlcv(self, symbol: str, timeframe: str = "1D") -> List[Dict[str, Any]]:
