@@ -1,10 +1,13 @@
 "use client";
-import React, { createContext, useContext, useState } from "react";
-import { getSeedSnapshot } from "@/lib/api";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { apiGet, getSeedSnapshot } from "@/lib/api";
 import { AlertRule } from "@/types/finvest";
 
 interface TerminalContextType {
   data: any;
+  apiStatus: "connecting" | "live" | "fallback";
+  lastFetchedAt: string;
+  refreshLiveData: () => Promise<void>;
   dark: boolean;
   setDark: (v: boolean) => void;
   selectedSymbol: string;
@@ -21,7 +24,9 @@ interface TerminalContextType {
 const TerminalContext = createContext<TerminalContextType | null>(null);
 
 export function TerminalProvider({ children }: { children: React.ReactNode }) {
-  const data = getSeedSnapshot();
+  const [data, setData] = useState<any>(() => getSeedSnapshot());
+  const [apiStatus, setApiStatus] = useState<"connecting" | "live" | "fallback">("connecting");
+  const [lastFetchedAt, setLastFetchedAt] = useState<string>("");
   const [dark, setDark] = useState<boolean>(true);
   const [selectedSymbol, setSelectedSymbol] = useState<string>("RELIANCE");
   const [watchlist, setWatchlist] = useState<string[]>(["RELIANCE", "ICICIBANK", "HCLTECH", "LT", "BHARTIARTL", "SUNPHARMA"]);
@@ -32,6 +37,49 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
     { id: 3, symbol: "RELIANCE", type: "Volume Breakout", condition: "Daily volume > 1.5x 20-day average", channel: "In-App + Email", active: true },
     { id: 4, symbol: "NIFTY 50", type: "Index Support", condition: "Tests 25,500 institutional support", channel: "In-App", active: true },
   ]);
+
+  const refreshLiveData = useCallback(async () => {
+    setApiStatus("connecting");
+    const [overview, stocksRes, newsRes, iposRes, mfRes, macroRes, portRes] = await Promise.all([
+      apiGet<any>("/api/overview", 35000),
+      apiGet<any>("/api/stocks", 35000),
+      apiGet<any>("/api/news", 25000),
+      apiGet<any>("/api/ipos", 25000),
+      apiGet<any>("/api/mutual-funds", 25000),
+      apiGet<any>("/api/macro", 25000),
+      apiGet<any>("/api/portfolio", 35000),
+    ]);
+
+    if (overview && stocksRes?.stocks) {
+      setData((prev: any) => ({
+        ...prev,
+        meta: {
+          ...prev.meta,
+          data_mode: "live_runtime",
+          source_attribution: overview.source_attribution || "LIVE FastAPI Backend",
+          as_of_timestamp: overview.as_of_timestamp || new Date().toISOString(),
+        },
+        indices: overview.indices || prev.indices,
+        stocks: stocksRes.stocks,
+        recommendations: overview.top_ai_recommendations?.length ? overview.top_ai_recommendations : prev.recommendations,
+        news: newsRes?.articles || prev.news,
+        ipos: iposRes?.ipos || prev.ipos,
+        mutual_funds: mfRes?.funds || prev.mutual_funds,
+        macro: macroRes || prev.macro,
+        portfolio: portRes || prev.portfolio,
+      }));
+      setApiStatus("live");
+      setLastFetchedAt(new Date().toLocaleTimeString("en-IN", { hour12: true }));
+    } else {
+      setApiStatus("fallback");
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshLiveData();
+    const interval = setInterval(refreshLiveData, 60000);
+    return () => clearInterval(interval);
+  }, [refreshLiveData]);
 
   const addToWatchlist = (s: string) => {
     if (!watchlist.includes(s)) setWatchlist([s, ...watchlist]);
@@ -47,6 +95,9 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
     <TerminalContext.Provider
       value={{
         data,
+        apiStatus,
+        lastFetchedAt,
+        refreshLiveData,
         dark,
         setDark,
         selectedSymbol,

@@ -16,7 +16,7 @@ from app.analytics.scoring import compute_multi_factor_score, DEFAULT_WEIGHTS, H
 from app.ml.forecaster import generate_ensemble_forecast
 from app.analytics.backtester import run_strategy_backtest
 from app.analytics.portfolio_risk import analyze_portfolio_and_risk
-from app.services.news_sentiment import NEWS_ITEMS, IPO_DATA, MUTUAL_FUNDS_DATA, MACRO_DATA
+from app.services.news_sentiment import get_live_news_items(), get_live_news_items, IPO_DATA, MUTUAL_FUNDS_DATA, MACRO_DATA
 from app.services.ai_assistant import generate_grounded_assistant_reply
 from app.services.sebi_compliance import get_compliance_disclosures
 from app.pipelines.etl_scheduler import run_market_ingestion_pipeline
@@ -32,7 +32,7 @@ def build_analytics_bundle(horizon: str = "medium_term", custom_weights: Optiona
 
     sent_map: Dict[str, float] = {}
     for s in stocks:
-        rel = [n["sentiment_score"] for n in NEWS_ITEMS if s["symbol"] in n["related_symbols"]]
+        rel = [n["sentiment_score"] for n in get_live_news_items() if s["symbol"] in n["related_symbols"]]
         sent_map[s["symbol"]] = round(sum(rel) / len(rel), 1) if rel else 64.0
 
     recommendations = []
@@ -59,7 +59,7 @@ def health_check():
         "version": settings.APP_VERSION,
         "data_mode": settings.DATA_MODE,
         "source_attribution": SOURCE_LABEL,
-        "as_of_timestamp": SNAPSHOT_TIMESTAMP,
+        "as_of_timestamp": stocks[0]["as_of_timestamp"] if "stocks" in locals() and stocks else SNAPSHOT_TIMESTAMP,
         "compliance": get_compliance_disclosures(),
     }
 
@@ -105,9 +105,9 @@ def get_overview():
         "top_ai_recommendations": recs[:6],
         "upcoming_ipos": IPO_DATA[:3],
         "mf_highlights": MUTUAL_FUNDS_DATA[:3],
-        "latest_news": NEWS_ITEMS[:4],
+        "latest_news": get_live_news_items()[:4],
         "source_attribution": SOURCE_LABEL,
-        "as_of_timestamp": SNAPSHOT_TIMESTAMP,
+        "as_of_timestamp": stocks[0]["as_of_timestamp"] if "stocks" in locals() and stocks else SNAPSHOT_TIMESTAMP,
     }
 
 
@@ -131,7 +131,7 @@ def list_stocks():
             "overall_score": rec_map[sym]["overall_score"],
             "classification": rec_map[sym]["classification"],
         })
-    return {"stocks": enriched, "source_attribution": SOURCE_LABEL, "as_of_timestamp": SNAPSHOT_TIMESTAMP}
+    return {"stocks": enriched, "source_attribution": SOURCE_LABEL, "as_of_timestamp": stocks[0]["as_of_timestamp"] if "stocks" in locals() and stocks else SNAPSHOT_TIMESTAMP}
 
 
 @router.get("/stocks/{symbol}")
@@ -147,10 +147,10 @@ def get_stock_detail(symbol: str, timeframe: str = "1D"):
     ohlcv = provider.get_ohlcv(sym, timeframe)
     tech = compute_technical_suite(ohlcv)
     fund = evaluate_fundamentals(stock, stocks)
-    rel_news = [n for n in NEWS_ITEMS if sym in n["related_symbols"]]
+    rel_news = [n for n in get_live_news_items() if sym in n["related_symbols"]]
     sent = round(sum(n["sentiment_score"] for n in rel_news) / len(rel_news), 1) if rel_news else 64.0
     rec = compute_multi_factor_score(stock, tech, fund, sent)
-    forecast = generate_ensemble_forecast(sym, ohlcv, horizon="30d", as_of_timestamp=SNAPSHOT_TIMESTAMP, source_attribution=SOURCE_LABEL)
+    forecast = generate_ensemble_forecast(sym, ohlcv, horizon="30d", as_of_timestamp=stocks[0]["as_of_timestamp"], source_attribution=SOURCE_LABEL)
 
     return {
         "stock": stock,
@@ -160,7 +160,7 @@ def get_stock_detail(symbol: str, timeframe: str = "1D"):
         "forecast_30d": forecast,
         "news": rel_news,
         "source_attribution": SOURCE_LABEL,
-        "as_of_timestamp": SNAPSHOT_TIMESTAMP,
+        "as_of_timestamp": stocks[0]["as_of_timestamp"] if "stocks" in locals() and stocks else SNAPSHOT_TIMESTAMP,
     }
 
 
@@ -174,7 +174,7 @@ def get_recommendations(req: RecommendationFilterRequest):
         "recommendations": recs,
         "compliance_note": "Research classifications only; not personalized investment advice or profit guarantees.",
         "source_attribution": SOURCE_LABEL,
-        "as_of_timestamp": SNAPSHOT_TIMESTAMP,
+        "as_of_timestamp": stocks[0]["as_of_timestamp"] if "stocks" in locals() and stocks else SNAPSHOT_TIMESTAMP,
     }
 
 
@@ -185,7 +185,7 @@ def get_predictions(symbol: str, horizon: str = "30d"):
     ohlcv = provider.get_ohlcv(sym, "1D")
     if not ohlcv:
         raise HTTPException(status_code=404, detail="Symbol not found")
-    return generate_ensemble_forecast(sym, ohlcv, horizon=horizon, as_of_timestamp=SNAPSHOT_TIMESTAMP, source_attribution=SOURCE_LABEL)
+    return generate_ensemble_forecast(sym, ohlcv, horizon=horizon, as_of_timestamp=stocks[0]["as_of_timestamp"], source_attribution=SOURCE_LABEL)
 
 
 @router.post("/backtest")
@@ -232,7 +232,7 @@ def get_portfolio():
         if v["quantity"] > 0
     ]
     analysis = analyze_portfolio_and_risk(holdings, stocks_map, ohlcv_map)
-    return {**analysis, "source_attribution": SOURCE_LABEL, "as_of_timestamp": SNAPSHOT_TIMESTAMP}
+    return {**analysis, "source_attribution": SOURCE_LABEL, "as_of_timestamp": stocks[0]["as_of_timestamp"] if "stocks" in locals() and stocks else SNAPSHOT_TIMESTAMP}
 
 
 @router.post("/portfolio/transactions")
@@ -249,17 +249,17 @@ def add_portfolio_transaction(tx: TransactionCreate):
 
 @router.get("/news")
 def get_news():
-    return {"articles": NEWS_ITEMS, "source_attribution": "Permitted Public Feeds & Exchange Filings", "as_of_timestamp": SNAPSHOT_TIMESTAMP}
+    return {"articles": get_live_news_items(), "source_attribution": "Permitted Public Feeds & Exchange Filings", "as_of_timestamp": stocks[0]["as_of_timestamp"] if "stocks" in locals() and stocks else SNAPSHOT_TIMESTAMP}
 
 
 @router.get("/ipos")
 def get_ipos():
-    return {"ipos": IPO_DATA, "source_attribution": "NSE/BSE DRHP & Exchange Subscription Snapshot", "as_of_timestamp": SNAPSHOT_TIMESTAMP}
+    return {"ipos": IPO_DATA, "source_attribution": "NSE/BSE DRHP & Exchange Subscription Snapshot", "as_of_timestamp": stocks[0]["as_of_timestamp"] if "stocks" in locals() and stocks else SNAPSHOT_TIMESTAMP}
 
 
 @router.get("/mutual-funds")
 def get_mutual_funds():
-    return {"funds": MUTUAL_FUNDS_DATA, "source_attribution": "AMFI & Scheme Factsheet Reference Snapshot", "as_of_timestamp": SNAPSHOT_TIMESTAMP}
+    return {"funds": MUTUAL_FUNDS_DATA, "source_attribution": "AMFI & Scheme Factsheet Reference Snapshot", "as_of_timestamp": stocks[0]["as_of_timestamp"] if "stocks" in locals() and stocks else SNAPSHOT_TIMESTAMP}
 
 
 @router.get("/macro")
@@ -302,7 +302,7 @@ def query_assistant(req: AssistantQuery):
     bundle = {
         "stocks": stocks,
         "recommendations": recs,
-        "news": NEWS_ITEMS,
+        "news": get_live_news_items(),
         "ipos": IPO_DATA,
         "mutual_funds": MUTUAL_FUNDS_DATA,
         "macro": MACRO_DATA,

@@ -10,7 +10,7 @@ services:
       - key: APP_ENV
         value: production
       - key: DATA_MODE
-        value: dev_sample
+        value: live
       - key: SECRET_KEY
         generateValue: true
       - key: GEMINI_API_KEY

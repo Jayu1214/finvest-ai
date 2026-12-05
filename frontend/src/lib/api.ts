@@ -1,27 +1,48 @@
 import seedData from "./seedData.json";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+export const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "https://finvest-ai-backend.onrender.com").replace(/\/$/, "");
 
 export function getSeedSnapshot(): any {
   return seedData;
 }
 
-export async function postAssistantQuery(query: string, geminiApiKey = ""): Promise<any> {
+export async function apiGet<T>(path: string, timeoutMs = 15000): Promise<T | null> {
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
-    const res = await fetch(`${API_BASE}/api/assistant`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query, gemini_api_key: geminiApiKey }),
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const res = await fetch(`${API_BASE}${path}`, {
+      cache: "no-store",
       signal: controller.signal,
     });
     clearTimeout(timer);
-    if (res.ok) return await res.json();
+    if (!res.ok) return null;
+    return (await res.json()) as T;
   } catch {
-    // Fallback to client-side grounded RAG engine
+    return null;
   }
-  return null;
+}
+
+export async function apiPost<T>(path: string, body: any, timeoutMs = 15000): Promise<T | null> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const res = await fetch(`${API_BASE}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+export async function postAssistantQuery(query: string, geminiApiKey = ""): Promise<any> {
+  return apiPost("/api/assistant", { query, gemini_api_key: geminiApiKey }, 20000);
 }
 
 export function formatINR(val: number, decimals = 2): string {

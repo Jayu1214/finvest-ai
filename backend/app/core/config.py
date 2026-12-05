@@ -13,10 +13,10 @@ except ImportError:
 
 class Settings(BaseSettings):
     APP_NAME: str = "FINVEST AI Enterprise"
-    APP_VERSION: str = "2.0.0"
-    APP_ENV: str = "development"
-    DATA_MODE: str = "dev_sample"
-    SECRET_KEY: str = "finvest-ai-v2-dev-secret-key"
+    APP_VERSION: str = "2.1.0"
+    APP_ENV: str = "production"
+    DATA_MODE: str = "live"
+    SECRET_KEY: str = "finvest-ai-v2-secret-key"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 720
     DATABASE_URL: str = "sqlite:///./finvest_ai.db"
     REDIS_URL: str = "redis://localhost:6379/0"
@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     ZERODHA_KITE_API_KEY: str = ""
     UPSTOX_API_KEY: str = ""
     ANGEL_ONE_API_KEY: str = ""
-    CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
+    CORS_ORIGINS: str = "*"
 
     @property
     def cors_origin_list(self) -> List[str]:

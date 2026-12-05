@@ -506,3 +506,97 @@ MACRO_DATA: Dict[str, Any] = {
         {"date": "2027-02-05", "event": "RBI Next MPC Policy Resolution", "importance": "High", "consensus": "Data-dependent pause watch"},
     ],
 }
+
+import time as _time
+import urllib.request as _urllib_req
+import xml.etree.ElementTree as _ET
+
+_NEWS_CACHE: Dict[str, Any] = {"items": None, "ts": 0.0}
+
+_SYMBOL_KEYWORDS = {
+    "RELIANCE": ["reliance", "jio", "ambani"],
+    "HDFCBANK": ["hdfc bank", "hdfcbank"],
+    "ICICIBANK": ["icici bank", "icicibank"],
+    "TCS": ["tcs", "tata consultancy"],
+    "HCLTECH": ["hcl tech", "hcltech"],
+    "INFY": ["infosys", "infy"],
+    "AXISBANK": ["axis bank", "axisbank"],
+    "KOTAKBANK": ["kotak"],
+    "SBIN": ["sbi", "state bank of india"],
+    "BAJFINANCE": ["bajaj finance", "bajfinance"],
+    "LT": ["larsen", "l&t"],
+    "BHARTIARTL": ["airtel", "bharti"],
+    "SUNPHARMA": ["sun pharma", "sunpharma"],
+    "M&M": ["mahindra", "m&m"],
+    "MARUTI": ["maruti"],
+    "TATAMOTORS": ["tata motors"],
+    "ITC": ["itc"],
+    "NTPC": ["ntpc"],
+    "POWERGRID": ["power grid", "powergrid"],
+    "TATASTEEL": ["tata steel"],
+    "ULTRACEMCO": ["ultratech"],
+    "TITAN": ["titan"],
+    "ADANIPORTS": ["adani ports", "adani"],
+}
+
+
+def get_live_news_items() -> List[Dict[str, Any]]:
+    """Fetch live RSS headlines from Economic Times Markets with entity-to-NSE-ticker tagging and 5-min cache."""
+    if _NEWS_CACHE["items"] and (_time.time() - _NEWS_CACHE["ts"]) < 300:
+        return _NEWS_CACHE["items"]
+
+    rss_urls = [
+        ("Economic Times Markets", "https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms"),
+        ("Mint Markets", "https://www.livemint.com/rss/markets"),
+    ]
+    fetched: List[Dict[str, Any]] = []
+    for pub_name, url in rss_urls:
+        try:
+            req = _urllib_req.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with _urllib_req.urlopen(req, timeout=4.0) as resp:
+                xml_bytes = resp.read()
+            root = _ET.fromstring(xml_bytes)
+            for idx, item in enumerate(root.findall(".//item")[:6]):
+                title = (item.findtext("title") or "").strip()
+                link = (item.findtext("link") or "").strip()
+                pub_date = (item.findtext("pubDate") or "").strip()
+                desc = (item.findtext("description") or title).strip()
+                if not title:
+                    continue
+                tl = title.lower()
+                matched_syms = [sym for sym, kws in _SYMBOL_KEYWORDS.items() if any(k in tl for k in kws)]
+                if not matched_syms:
+                    matched_syms = ["NIFTY 50"]
+                pos_words = ["surge", "rally", "gain", "jump", "profit", "growth", "win", "upgrade", "high", "bull"]
+                neg_words = ["fall", "drop", "slump", "loss", "cut", "downgrade", "pressure", "decline", "warn"]
+                pos_hits = sum(1 for w in pos_words if w in tl)
+                neg_hits = sum(1 for w in neg_words if w in tl)
+                if pos_hits > neg_hits:
+                    sent, score = "Positive", min(85.0, 68.0 + pos_hits * 5.0)
+                elif neg_hits > pos_hits:
+                    sent, score = "Negative", max(32.0, 48.0 - neg_hits * 5.0)
+                else:
+                    sent, score = "Neutral", 60.0
+
+                fetched.append({
+                    "id": f"LIVE-{pub_name[:2].upper()}-{idx+1}",
+                    "headline": title,
+                    "publisher": f"{pub_name} (Live RSS)",
+                    "published_at": pub_date or "Live Feed",
+                    "category": "Live Market Feed",
+                    "related_symbols": matched_syms,
+                    "affected_sectors": ["Indian Equities"],
+                    "sentiment": sent,
+                    "sentiment_score": score,
+                    "relevance_score": 88,
+                    "ai_summary": desc[:320],
+                    "market_impact": "Live RSS market update; verify exchange filings before trading.",
+                    "source_url": link or "https://economictimes.indiatimes.com/markets",
+                })
+        except Exception:
+            continue
+
+    combined = fetched + NEWS_ITEMS if fetched else NEWS_ITEMS
+    _NEWS_CACHE["items"] = combined
+    _NEWS_CACHE["ts"] = _time.time()
+    return combined

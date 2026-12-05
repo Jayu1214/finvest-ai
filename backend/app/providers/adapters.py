@@ -272,4 +272,7 @@ _dev_provider = DevSampleProvider()
 def get_active_provider() -> MarketDataProvider:
     if settings.DATA_MODE == "live" and settings.TWELVE_DATA_API_KEY:
         return TwelveDataProvider(settings.TWELVE_DATA_API_KEY, _dev_provider)
+    if settings.DATA_MODE == "live":
+        from app.providers.live_nse import LiveNSEMarketProvider
+        return LiveNSEMarketProvider(_dev_provider)
     return _dev_provider

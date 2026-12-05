@@ -1,10 +1,10 @@
 "use client";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTerminal } from "@/context/TerminalContext";
 import { CandlestickChart } from "@/components/charts/CandlestickChart";
 import { ForecastConeChart } from "@/components/charts/ForecastConeChart";
-import { formatINR, formatPct } from "@/lib/api";
+import { apiGet, formatINR, formatPct } from "@/lib/api";
 
 export function StockResearchWorkspace({
   symbolOverride,
@@ -16,17 +16,47 @@ export function StockResearchWorkspace({
   const { data, dark, selectedSymbol, setSelectedSymbol, addToWatchlist } = useTerminal();
   const router = useRouter();
   const activeSym = (symbolOverride || selectedSymbol || "RELIANCE").toUpperCase();
+  const [timeframe, setTimeframe] = useState("1D");
   const [horizon, setHorizon] = useState("30d");
   const [wacc, setWacc] = useState(11.5);
   const [termGrowth, setTermGrowth] = useState(5.0);
+  const [liveDetail, setLiveDetail] = useState<any>(null);
+  const [liveForecast, setLiveForecast] = useState<any>(null);
+  const [fetching, setFetching] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setFetching(true);
+    apiGet<any>(`/api/stocks/${activeSym}?timeframe=${timeframe}`, 20000).then((res) => {
+      if (active && res && res.stock) {
+        setLiveDetail(res);
+      }
+      if (active) setFetching(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [activeSym, timeframe]);
+
+  useEffect(() => {
+    let active = true;
+    apiGet<any>(`/api/predictions/${activeSym}?horizon=${horizon}`, 20000).then((res) => {
+      if (active && res && res.predicted_central) {
+        setLiveForecast(res);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [activeSym, horizon]);
 
   const card = dark ? "bg-[#0B0F17] border-slate-800" : "bg-white border-slate-200";
-  const bundle = data.stock_bundles?.[activeSym] || Object.values(data.stock_bundles || {})[0];
-  const stock = bundle.stock;
-  const tech = bundle.technical;
-  const fund = bundle.fundamental;
-  const rec = bundle.recommendation;
-  const forecast = bundle.forecasts?.[horizon] || bundle.forecasts?.["30d"];
+  const fallbackBundle = data.stock_bundles?.[activeSym] || Object.values(data.stock_bundles || {})[0];
+  const stock = liveDetail?.stock || fallbackBundle.stock;
+  const tech = liveDetail?.technical || fallbackBundle.technical;
+  const fund = liveDetail?.fundamental || fallbackBundle.fundamental;
+  const rec = liveDetail?.recommendation || fallbackBundle.recommendation;
+  const forecast = liveForecast || liveDetail?.forecast_30d || fallbackBundle.forecasts?.[horizon] || fallbackBundle.forecasts?.["30d"];
 
   const simDCF = useMemo(() => {
     const base = fund.dcf_intrinsic_value || stock.last_price;
@@ -36,6 +66,8 @@ export function StockResearchWorkspace({
 
   const handleSymbolChange = (newSym: string) => {
     setSelectedSymbol(newSym);
+    setLiveDetail(null);
+    setLiveForecast(null);
     if (symbolOverride) {
       router.push(`/stocks/${newSym}`);
     }
@@ -57,6 +89,9 @@ export function StockResearchWorkspace({
             </select>
             <span className="text-xs px-2.5 py-1 rounded bg-slate-800 text-slate-300">{stock.sector}</span>
             <span className="text-xs px-2.5 py-1 rounded bg-violet-500/15 text-violet-300 font-mono">Score: {rec.overall_score}/100</span>
+            <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300">
+              {fetching ? "Syncing live API..." : liveDetail ? "Live Backend Synced" : "Snapshot Cache"}
+            </span>
             <button
               onClick={() => addToWatchlist(activeSym)}
               className="text-xs px-2.5 py-1 rounded bg-blue-600/20 border border-blue-500/40 text-blue-300 hover:bg-blue-600/30"
@@ -65,13 +100,13 @@ export function StockResearchWorkspace({
             </button>
           </div>
           <p className="text-xs text-slate-400 mt-1.5">
-            NSE: {stock.symbol} | BSE: {stock.bse_code} | ISIN: {stock.isin} | MCap: ₹{stock.market_cap_cr.toLocaleString("en-IN")} Cr | Beta: {stock.beta}
+            NSE: {stock.symbol} | BSE: {stock.bse_code} | ISIN: {stock.isin} | MCap: ₹{stock.market_cap_cr.toLocaleString("en-IN")} Cr | Updated: {stock.as_of_timestamp}
           </p>
         </div>
         <div className="text-right font-mono">
           <div className="text-2xl font-bold">{formatINR(stock.last_price)}</div>
           <div className={`text-xs font-semibold ${stock.day_change_pct >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
-            {formatPct(stock.day_change_pct)} • Vol {(stock.volume / 1e6).toFixed(2)}M • Deliv {stock.delivery_pct}%
+            {formatPct(stock.day_change_pct)} • Vol {(stock.volume / 1e6).toFixed(2)}M
           </div>
         </div>
       </div>
@@ -81,12 +116,18 @@ export function StockResearchWorkspace({
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
               <h3 className="text-sm font-bold uppercase tracking-wider text-blue-400">Interactive Technical & Candlestick Suite</h3>
-              <p className="text-xs text-slate-400">Trend: <span className="text-slate-200 font-semibold">{tech.trend_state}</span> • Supertrend: <span className="text-emerald-400">{tech.indicators.supertrend_dir}</span> • Golden Cross: <span className="text-blue-300">{tech.golden_cross ? "Active" : "No"}</span></p>
+              <p className="text-xs text-slate-400">Trend: <span className="text-slate-200 font-semibold">{tech.trend_state}</span> • Supertrend: <span className="text-emerald-400">{tech.indicators.supertrend_dir}</span></p>
             </div>
-            <div className="flex gap-3 text-xs font-mono">
-              <span className="text-blue-400">● EMA 20: ₹{tech.indicators.ema_20}</span>
-              <span className="text-amber-400">● EMA 50: ₹{tech.indicators.ema_50}</span>
-              <span className="text-violet-400">--- Bollinger (20,2)</span>
+            <div className="flex items-center gap-2 text-xs font-mono">
+              {["1D", "1W", "1M"].map((tf) => (
+                <button
+                  key={tf}
+                  onClick={() => setTimeframe(tf)}
+                  className={`px-2 py-1 rounded ${timeframe === tf ? "bg-blue-600 text-white" : "bg-slate-800 text-slate-300"}`}
+                >
+                  {tf}
+                </button>
+              ))}
             </div>
           </div>
           <CandlestickChart series={tech.series} dark={dark} />
@@ -97,12 +138,6 @@ export function StockResearchWorkspace({
             <div className="p-2.5 rounded-lg bg-slate-900/70 border border-slate-800">ATR(14): <b>₹{tech.indicators.atr_14}</b></div>
             <div className="p-2.5 rounded-lg bg-slate-900/70 border border-slate-800 text-emerald-400">Support: <b>₹{tech.support_levels[0]}</b></div>
             <div className="p-2.5 rounded-lg bg-slate-900/70 border border-slate-800 text-rose-400">Resist: <b>₹{tech.resistance_levels[tech.resistance_levels.length - 1]}</b></div>
-          </div>
-          <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-mono text-slate-300">
-            <div className="p-2 rounded bg-slate-900/50">Fib 38.2%: ₹{tech.fibonacci.retracement_38_2}</div>
-            <div className="p-2 rounded bg-slate-900/50">Fib 50.0%: ₹{tech.fibonacci.retracement_50_0}</div>
-            <div className="p-2 rounded bg-slate-900/50">Fib 61.8%: ₹{tech.fibonacci.retracement_61_8}</div>
-            <div className="p-2 rounded bg-slate-900/50">Fib Ext 127.2%: ₹{tech.fibonacci.extension_127_2}</div>
           </div>
           <div className="mt-3 space-y-1.5">
             {(tech.candlestick_patterns || []).map((p: any, i: number) => (
