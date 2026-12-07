@@ -1,118 +1,119 @@
 "use client";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTerminal } from "@/context/TerminalContext";
-import { formatINR, formatPct } from "@/lib/api";
+import { Sparkline } from "@/components/charts/Sparkline";
+import { apiGet, formatINR, formatPct } from "@/lib/api";
 
 export default function ScreenerPage() {
   const { data, dark } = useTerminal();
   const [sector, setSector] = useState("ALL");
-  const [maxPE, setMaxPE] = useState(80);
-  const [minROE, setMinROE] = useState(0);
-  const [minScore, setMinScore] = useState(0);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [sortBy, setSortBy] = useState<string>("overall_score");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [rows, setRows] = useState<any[]>(() => data.stocks || []);
+  const [totalCount, setTotalCount] = useState<number>(() => data.total_nse_universe || data.stocks?.length || 2100);
+  const [sectors, setSectors] = useState<string[]>(() => ["ALL", ...Array.from(new Set((data.stocks || []).map((s: any) => s.sector))) as string[]]);
+  const [loading, setLoading] = useState(false);
 
   const card = dark ? "bg-[#0B0F17] border-slate-800" : "bg-white border-slate-200";
-  const stocks = data.stocks || [];
-  const bundles = data.stock_bundles || {};
-  const sectors = ["ALL", ...Array.from(new Set(stocks.map((s: any) => s.sector))) as string[]];
+  const limit = 50;
 
-  const filtered = stocks.filter((s: any) => {
-    const b = bundles[s.symbol] || {};
-    const score = b.recommendation?.overall_score || 0;
-    if (sector !== "ALL" && s.sector !== sector) return false;
-    if (s.fundamentals.pe > maxPE) return false;
-    if (s.fundamentals.roe < minROE) return false;
-    if (score < minScore) return false;
-    if (search && !s.symbol.toLowerCase().includes(search.toLowerCase()) && !s.name.toLowerCase().includes(search.toLowerCase())) return false;
-    return true;
-  });
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    const params = new URLSearchParams({
+      search,
+      sector,
+      page: String(page),
+      limit: String(limit),
+      sort_by: sortBy,
+      order: sortDir,
+    });
+    apiGet<any>(`/api/stocks?${params.toString()}`, 25000).then((res) => {
+      if (active && res?.stocks) {
+        setRows(res.stocks);
+        setTotalCount(res.total || res.stocks.length);
+        if (res.sectors?.length) {
+          setSectors(["ALL", ...res.sectors]);
+        }
+      }
+      if (active) setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [search, sector, page, sortBy, sortDir]);
 
-  const exportCSV = () => {
-    const headers = ["Symbol", "Name", "Sector", "Price", "ChangePct", "PE", "ROE", "Score"];
-    const rows = filtered.map((s: any) => [
-      s.symbol, `"${s.name}"`, `"${s.sector}"`, s.last_price, s.day_change_pct, s.fundamentals.pe, s.fundamentals.roe, bundles[s.symbol]?.recommendation?.overall_score || "",
-    ]);
-    const csv = [headers.join(","), ...rows.map((r: any[]) => r.join(","))].join("\n");
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "finvest_ai_screener_30.csv";
-    a.click();
+  const toggleSort = (col: string) => {
+    if (sortBy === col) setSortDir(sortDir === "desc" ? "asc" : "desc");
+    else { setSortBy(col); setSortDir("desc"); }
   };
 
+  const sortArrow = (col: string) => (sortBy === col ? (sortDir === "desc" ? " ↓" : " ↑") : "");
+  const totalPages = Math.max(1, Math.ceil(totalCount / limit));
+
   return (
-    <div className="space-y-5">
-      <div className={`rounded-xl border p-5 ${card}`}>
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <h2 className="text-lg font-bold">Multi-Factor Indian Stock Screener ({filtered.length} / {stocks.length} Matches)</h2>
-          <button onClick={exportCSV} className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold">
-            Export CSV ({filtered.length})
-          </button>
+    <div className="space-y-4">
+      <div className={`rounded-xl border p-4 flex flex-wrap items-center justify-between gap-3 ${card}`}>
+        <div className="flex flex-wrap items-center gap-3 flex-1 text-xs">
+          <input
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+            placeholder={`Filter across all ${totalCount.toLocaleString("en-IN")} NSE companies (Symbol, Name, or ISIN)...`}
+            className="flex-1 min-w-[240px] rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-2 text-slate-100"
+          />
+          <select
+            value={sector}
+            onChange={(e) => { setSector(e.target.value); setPage(1); }}
+            className="rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-2 text-slate-100 max-w-xs"
+          >
+            {sectors.map((sec) => <option key={sec} value={sec}>{sec}</option>)}
+          </select>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
-          <div>
-            <label className="block text-slate-400 mb-1">Search Symbol / Name</label>
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="e.g. HDFC, TCS, TITAN..." className="w-full rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-2 text-slate-100" />
-          </div>
-          <div>
-            <label className="block text-slate-400 mb-1">Sector</label>
-            <select value={sector} onChange={(e) => setSector(e.target.value)} className="w-full rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-2 text-slate-100">
-              {sectors.map((sec) => <option key={sec} value={sec}>{sec}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block text-slate-400 mb-1">Max P/E Ratio: {maxPE}x</label>
-            <input type="range" min={10} max={80} value={maxPE} onChange={(e) => setMaxPE(Number(e.target.value))} className="w-full" />
-          </div>
-          <div>
-            <label className="block text-slate-400 mb-1">Min ROE: {minROE}%</label>
-            <input type="range" min={0} max={60} value={minROE} onChange={(e) => setMinROE(Number(e.target.value))} className="w-full" />
-          </div>
-          <div>
-            <label className="block text-slate-400 mb-1">Min AI Score: {minScore}</label>
-            <input type="range" min={0} max={85} value={minScore} onChange={(e) => setMinScore(Number(e.target.value))} className="w-full" />
-          </div>
+        <div className="flex items-center gap-2 text-xs font-mono">
+          <span className="text-slate-400">{loading ? "Fetching live..." : `${totalCount.toLocaleString("en-IN")} NSE Equities`}</span>
+          <button disabled={page <= 1} onClick={() => setPage(page - 1)} className="px-2.5 py-1 rounded bg-slate-800 disabled:opacity-40">← Prev</button>
+          <span className="px-2">Pg {page}/{totalPages}</span>
+          <button disabled={page >= totalPages} onClick={() => setPage(page + 1)} className="px-2.5 py-1 rounded bg-slate-800 disabled:opacity-40">Next →</button>
         </div>
       </div>
 
       <div className={`rounded-xl border overflow-x-auto ${card}`}>
         <table className="w-full text-left text-xs">
-          <thead className="border-b border-slate-800 text-slate-400 uppercase">
+          <thead className="border-b border-slate-800 text-slate-400 uppercase select-none">
             <tr>
-              <th className="p-3.5">Symbol</th>
-              <th className="p-3.5">Sector</th>
-              <th className="p-3.5 text-right">CMP (₹)</th>
-              <th className="p-3.5 text-right">1D %</th>
-              <th className="p-3.5 text-right">P/E</th>
-              <th className="p-3.5 text-right">ROE %</th>
-              <th className="p-3.5 text-right">RSI(14)</th>
-              <th className="p-3.5 text-right">AI Score</th>
-              <th className="p-3.5">Research Setup</th>
+              <th className="p-3">Symbol / ISIN</th>
+              <th className="p-3">5D Curve</th>
+              <th onClick={() => toggleSort("market_cap_cr")} className="p-3 text-right cursor-pointer hover:text-cyan-300">MCap Cr{sortArrow("market_cap_cr")}</th>
+              <th onClick={() => toggleSort("last_price")} className="p-3 text-right cursor-pointer hover:text-cyan-300">LTP (₹){sortArrow("last_price")}</th>
+              <th onClick={() => toggleSort("day_change_pct")} className="p-3 text-right cursor-pointer hover:text-cyan-300">1D %{sortArrow("day_change_pct")}</th>
+              <th onClick={() => toggleSort("pe")} className="p-3 text-right cursor-pointer hover:text-cyan-300">P/E{sortArrow("pe")}</th>
+              <th onClick={() => toggleSort("roe")} className="p-3 text-right cursor-pointer hover:text-cyan-300">ROE %{sortArrow("roe")}</th>
+              <th onClick={() => toggleSort("rsi_14")} className="p-3 text-right cursor-pointer hover:text-cyan-300">RSI{sortArrow("rsi_14")}</th>
+              <th onClick={() => toggleSort("overall_score")} className="p-3 text-right cursor-pointer hover:text-cyan-300">Quant{sortArrow("overall_score")}</th>
+              <th className="p-3">Setup</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/70">
-            {filtered.map((s: any) => {
-              const b = bundles[s.symbol] || {};
-              const rec = b.recommendation || {};
-              return (
-                <tr key={s.symbol} className="hover:bg-slate-800/40">
-                  <td className="p-3.5 font-bold text-blue-400">
-                    <Link href={`/stocks/${s.symbol}`} className="hover:underline">{s.symbol}</Link>
-                    <span className="block font-normal text-slate-400">{s.name}</span>
-                  </td>
-                  <td className="p-3.5">{s.sector}</td>
-                  <td className="p-3.5 text-right font-mono font-semibold">{formatINR(s.last_price)}</td>
-                  <td className={`p-3.5 text-right font-mono ${s.day_change_pct >= 0 ? "text-emerald-400" : "text-rose-400"}`}>{formatPct(s.day_change_pct)}</td>
-                  <td className="p-3.5 text-right font-mono">{s.fundamentals.pe}x</td>
-                  <td className="p-3.5 text-right font-mono">{s.fundamentals.roe}%</td>
-                  <td className="p-3.5 text-right font-mono">{b.technical?.indicators?.rsi_14}</td>
-                  <td className="p-3.5 text-right font-mono font-bold text-violet-300">{rec.overall_score}/100</td>
-                  <td className="p-3.5"><span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-medium">{rec.classification}</span></td>
-                </tr>
-              );
-            })}
+            {rows.map((s: any) => (
+              <tr key={s.symbol} className="hover:bg-slate-800/40">
+                <td className="p-3 font-bold text-cyan-400">
+                  <Link href={`/stocks/${s.symbol}`} className="hover:underline">{s.symbol}</Link>
+                  <span className="block font-normal text-[11px] text-slate-400 truncate max-w-[220px]">{s.name} • {s.sector}</span>
+                </td>
+                <td className="p-3"><Sparkline values={s.sparkline} positive={(s.day_change_pct || 0) >= 0} width={60} height={20} /></td>
+                <td className="p-3 text-right font-mono text-slate-300">{s.market_cap_cr > 0 ? Number(s.market_cap_cr).toLocaleString("en-IN") : "—"}</td>
+                <td className="p-3 text-right font-mono font-semibold">{s.last_price > 0 ? formatINR(s.last_price) : "—"}</td>
+                <td className={`p-3 text-right font-mono ${(s.day_change_pct || 0) >= 0 ? "text-emerald-400" : "text-rose-400"}`}>{formatPct(s.day_change_pct)}</td>
+                <td className="p-3 text-right font-mono">{s.fundamentals?.pe ? `${s.fundamentals.pe}x` : "—"}</td>
+                <td className="p-3 text-right font-mono">{s.fundamentals?.roe ? `${s.fundamentals.roe}%` : "—"}</td>
+                <td className="p-3 text-right font-mono">{s.rsi_14 ?? "—"}</td>
+                <td className="p-3 text-right font-mono font-bold text-violet-300">{s.overall_score ?? "—"}</td>
+                <td className="p-3"><span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[11px]">{s.classification || "Inspect"}</span></td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>

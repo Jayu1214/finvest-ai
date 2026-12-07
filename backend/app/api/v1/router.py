@@ -16,7 +16,9 @@ from app.analytics.scoring import compute_multi_factor_score, DEFAULT_WEIGHTS, H
 from app.ml.forecaster import generate_ensemble_forecast
 from app.analytics.backtester import run_strategy_backtest
 from app.analytics.portfolio_risk import analyze_portfolio_and_risk
-from app.services.news_sentiment import get_live_news_items, IPO_DATA, MUTUAL_FUNDS_DATA, MACRO_DATA
+from app.services.news_sentiment import get_live_news_items
+from app.services.live_mf import get_live_mutual_funds
+from app.services.live_ipo_macro import get_live_ipos, get_live_macro_data, get_live_market_extras
 from app.services.ai_assistant import generate_grounded_assistant_reply
 from app.services.sebi_compliance import get_compliance_disclosures
 from app.pipelines.etl_scheduler import run_market_ingestion_pipeline
@@ -24,11 +26,10 @@ from app.pipelines.etl_scheduler import run_market_ingestion_pipeline
 router = APIRouter(prefix="/api")
 
 
-def build_analytics_bundle(horizon: str = "medium_term", custom_weights: Optional[Dict[str, float]] = None):
+def build_fast_universe_scores(horizon: str = "medium_term", custom_weights: Optional[Dict[str, float]] = None):
     provider = get_active_provider()
     stocks = provider.get_stocks()
     stocks_map = {s["symbol"]: s for s in stocks}
-    ohlcv_map = {s["symbol"]: provider.get_ohlcv(s["symbol"], "1D") for s in stocks}
     news_items = get_live_news_items()
 
     sent_map: Dict[str, float] = {}
@@ -41,7 +42,8 @@ def build_analytics_bundle(horizon: str = "medium_term", custom_weights: Optiona
     fund_map = {}
     for s in stocks:
         sym = s["symbol"]
-        tech = compute_technical_suite(ohlcv_map[sym])
+        ohlcv = provider.fallback.get_ohlcv(sym, "1D") if hasattr(provider, "fallback") else provider.get_ohlcv(sym, "1D")
+        tech = compute_technical_suite(ohlcv)
         fund = evaluate_fundamentals(s, stocks)
         rec = compute_multi_factor_score(s, tech, fund, sent_map[sym], horizon=horizon, custom_weights=custom_weights)
         tech_map[sym] = tech
@@ -49,20 +51,20 @@ def build_analytics_bundle(horizon: str = "medium_term", custom_weights: Optiona
         recommendations.append(rec)
 
     recommendations.sort(key=lambda x: x["overall_score"], reverse=True)
-    return provider, stocks, stocks_map, ohlcv_map, tech_map, fund_map, recommendations
+    return provider, stocks, stocks_map, tech_map, fund_map, recommendations
 
 
 @router.get("/health")
 def health_check():
     provider = get_active_provider()
+    total_universe = len(provider.load_full_nse_master()) if hasattr(provider, "load_full_nse_master") else len(provider.get_stocks())
     return {
         "status": "ok",
         "app": settings.APP_NAME,
-        "version": settings.APP_VERSION,
+        "version": "4.0.0",
         "data_mode": settings.DATA_MODE,
         "active_provider": provider.provider_name,
-        "source_attribution": SOURCE_LABEL if settings.DATA_MODE != "live" else provider.provider_name,
-        "as_of_timestamp": SNAPSHOT_TIMESTAMP,
+        "total_nse_universe": total_universe,
         "compliance": get_compliance_disclosures(),
     }
 
@@ -74,20 +76,30 @@ def trigger_ingestion():
 
 @router.get("/overview")
 def get_overview():
-    provider, stocks, stocks_map, _, tech_map, _, recs = build_analytics_bundle()
+    provider, stocks, stocks_map, tech_map, _, recs = build_fast_universe_scores()
+    total_nse_count = len(provider.load_full_nse_master()) if hasattr(provider, "load_full_nse_master") else len(stocks)
     indices = provider.get_indices()
     news_items = get_live_news_items()
+    extras = get_live_market_extras()
     sorted_by_chg = sorted(stocks, key=lambda x: x["day_change_pct"], reverse=True)
     sorted_by_vol = sorted(stocks, key=lambda x: x["volume"], reverse=True)
 
     sector_perf: Dict[str, List[float]] = {}
+    sector_mcap: Dict[str, float] = {}
     for s in stocks:
         sector_perf.setdefault(s["sector"], []).append(s["day_change_pct"])
+        sector_mcap[s["sector"]] = sector_mcap.get(s["sector"], 0.0) + s["market_cap_cr"]
+
     sectors = [
-        {"sector": sec, "avg_change_pct": round(sum(vals) / len(vals), 2), "stock_count": len(vals)}
+        {
+            "sector": sec,
+            "avg_change_pct": round(sum(vals) / len(vals), 2),
+            "stock_count": len(vals),
+            "total_mcap_cr": round(sector_mcap.get(sec, 0.0), 0),
+        }
         for sec, vals in sector_perf.items()
     ]
-    sectors.sort(key=lambda x: x["avg_change_pct"], reverse=True)
+    sectors.sort(key=lambda x: x["total_mcap_cr"], reverse=True)
 
     advances = sum(1 for s in stocks if s["day_change_pct"] > 0)
     declines = sum(1 for s in stocks if s["day_change_pct"] < 0)
@@ -95,63 +107,98 @@ def get_overview():
     src_live = stocks[0]["source_attribution"] if stocks else SOURCE_LABEL
 
     return {
+        "total_nse_universe": total_nse_count,
         "indices": indices,
         "market_breadth": {
             "advances": advances,
             "declines": declines,
             "unchanged": len(stocks) - advances - declines,
             "ad_ratio": round(advances / max(declines, 1), 2),
-            "pct_above_50ema": round(sum(1 for sym in tech_map if stocks_map[sym]["last_price"] > tech_map[sym]["indicators"]["ema_50"]) / len(stocks) * 100.0, 1),
-            "regime": "Live Breadth Tracking across 30 NSE Constituents",
+            "pct_above_50ema": round(sum(1 for sym in tech_map if stocks_map[sym]["last_price"] > tech_map[sym]["indicators"]["ema_50"]) / max(len(stocks), 1) * 100.0, 1),
+            "regime": f"Live Breadth Across {total_nse_count} NSE Listed Equities",
         },
         "sectors": sectors,
-        "top_gainers": sorted_by_chg[:6],
-        "top_losers": list(reversed(sorted_by_chg[-6:])),
-        "most_active": sorted_by_vol[:6],
-        "top_ai_recommendations": recs[:6],
-        "upcoming_ipos": IPO_DATA[:3],
-        "mf_highlights": MUTUAL_FUNDS_DATA[:3],
-        "latest_news": news_items[:5],
+        "top_gainers": sorted_by_chg[:8],
+        "top_losers": list(reversed(sorted_by_chg[-8:])),
+        "most_active": sorted_by_vol[:8],
+        "top_ai_recommendations": recs[:8],
+        "latest_news": news_items[:6],
+        "corporate_actions": extras.get("corporate_actions", []),
+        "fii_dii": extras.get("fii_dii", []),
         "source_attribution": src_live,
         "as_of_timestamp": ts_live,
     }
 
 
 @router.get("/stocks")
-def list_stocks():
-    _, stocks, _, _, tech_map, fund_map, recs = build_analytics_bundle()
-    rec_map = {r["symbol"]: r for r in recs}
+def list_stocks(
+    search: str = "",
+    sector: str = "ALL",
+    page: int = 1,
+    limit: int = 50,
+    sort_by: str = "overall_score",
+    order: str = "desc",
+):
+    provider = get_active_provider()
+    if hasattr(provider, "query_all_stocks"):
+        page_stocks, total_count, sectors = provider.query_all_stocks(search=search, sector=sector, page=page, limit=limit)
+    else:
+        page_stocks = provider.get_stocks()
+        total_count = len(page_stocks)
+        sectors = sorted(list({s["sector"] for s in page_stocks}))
+
+    news_items = get_live_news_items()
     enriched = []
-    for s in stocks:
+    for s in page_stocks:
         sym = s["symbol"]
+        ohlcv = provider.fallback.get_ohlcv(sym, "1D") if hasattr(provider, "fallback") else provider.get_ohlcv(sym, "1D")
+        tech = compute_technical_suite(ohlcv)
+        fund = evaluate_fundamentals(s, page_stocks)
+        rel = [n["sentiment_score"] for n in news_items if sym in n["related_symbols"]]
+        sent = round(sum(rel) / len(rel), 1) if rel else 64.0
+        rec = compute_multi_factor_score(s, tech, fund, sent)
         enriched.append({
             **s,
-            "technical_score": tech_map[sym]["technical_score"],
-            "trend_state": tech_map[sym]["trend_state"],
-            "rsi_14": tech_map[sym]["indicators"]["rsi_14"],
-            "adx_14": tech_map[sym]["indicators"]["adx_14"],
-            "golden_cross": tech_map[sym]["golden_cross"],
-            "fundamental_score": fund_map[sym]["fundamental_score"],
-            "valuation_score": fund_map[sym]["valuation_score"],
-            "growth_score": fund_map[sym]["growth_score"],
-            "overall_score": rec_map[sym]["overall_score"],
-            "classification": rec_map[sym]["classification"],
+            "technical_score": tech["technical_score"],
+            "trend_state": tech["trend_state"],
+            "rsi_14": tech["indicators"]["rsi_14"],
+            "adx_14": tech["indicators"]["adx_14"],
+            "golden_cross": tech["golden_cross"],
+            "fundamental_score": fund["fundamental_score"],
+            "valuation_score": fund["valuation_score"],
+            "growth_score": fund["growth_score"],
+            "overall_score": rec["overall_score"],
+            "classification": rec["classification"],
         })
-    ts_live = stocks[0]["as_of_timestamp"] if stocks else SNAPSHOT_TIMESTAMP
-    src_live = stocks[0]["source_attribution"] if stocks else SOURCE_LABEL
-    return {"stocks": enriched, "source_attribution": src_live, "as_of_timestamp": ts_live}
+
+    reverse = order.lower() != "asc"
+    if sort_by in ("pe", "roe", "pb"):
+        enriched.sort(key=lambda x: float(x.get("fundamentals", {}).get(sort_by) or 0.0), reverse=reverse)
+    elif sort_by in ("overall_score", "last_price", "day_change_pct", "market_cap_cr", "rsi_14", "volume"):
+        enriched.sort(key=lambda x: float(x.get(sort_by) or 0.0), reverse=reverse)
+
+    ts_live = enriched[0]["as_of_timestamp"] if enriched else SNAPSHOT_TIMESTAMP
+    src_live = enriched[0]["source_attribution"] if enriched else SOURCE_LABEL
+    return {
+        "stocks": enriched,
+        "total": total_count,
+        "page": page,
+        "limit": limit,
+        "sectors": sectors,
+        "source_attribution": src_live,
+        "as_of_timestamp": ts_live,
+    }
 
 
 @router.get("/stocks/{symbol}")
 def get_stock_detail(symbol: str, timeframe: str = "1D"):
-    sym = symbol.upper()
+    sym = symbol.upper().strip()
     provider = get_active_provider()
     stocks = provider.get_stocks()
-    stocks_map = {s["symbol"]: s for s in stocks}
-    if sym not in stocks_map:
-        raise HTTPException(status_code=404, detail=f"Symbol {sym} not found")
+    stock = provider.resolve_symbol(sym)
+    if not stock:
+        raise HTTPException(status_code=404, detail=f"Symbol {sym} not found on NSE.")
 
-    stock = stocks_map[sym]
     ohlcv = provider.get_ohlcv(sym, timeframe)
     tech = compute_technical_suite(ohlcv)
     fund = evaluate_fundamentals(stock, stocks)
@@ -179,7 +226,7 @@ def get_stock_detail(symbol: str, timeframe: str = "1D"):
 
 @router.post("/recommendations")
 def get_recommendations(req: RecommendationFilterRequest):
-    _, stocks, _, _, _, _, recs = build_analytics_bundle(horizon=req.horizon, custom_weights=req.weights)
+    _, stocks, _, _, _, recs = build_fast_universe_scores(horizon=req.horizon, custom_weights=req.weights)
     ts_live = stocks[0]["as_of_timestamp"] if stocks else SNAPSHOT_TIMESTAMP
     src_live = stocks[0]["source_attribution"] if stocks else SOURCE_LABEL
     return {
@@ -195,8 +242,9 @@ def get_recommendations(req: RecommendationFilterRequest):
 
 @router.get("/predictions/{symbol}")
 def get_predictions(symbol: str, horizon: str = "30d"):
-    sym = symbol.upper()
+    sym = symbol.upper().strip()
     provider = get_active_provider()
+    provider.resolve_symbol(sym)
     ohlcv = provider.get_ohlcv(sym, "1D")
     if not ohlcv:
         raise HTTPException(status_code=404, detail="Symbol not found")
@@ -210,11 +258,13 @@ def get_predictions(symbol: str, horizon: str = "30d"):
 @router.post("/backtest")
 def execute_backtest(req: BacktestRequest):
     provider = get_active_provider()
-    ohlcv = provider.get_ohlcv(req.symbol.upper(), "1D")
+    sym = req.symbol.upper().strip()
+    provider.resolve_symbol(sym)
+    ohlcv = provider.get_ohlcv(sym, "1D")
     if not ohlcv:
         raise HTTPException(status_code=404, detail="Symbol not found")
     return run_strategy_backtest(
-        symbol=req.symbol.upper(),
+        symbol=sym,
         ohlcv=ohlcv,
         strategy=req.strategy,
         initial_capital=req.initial_capital,
@@ -227,7 +277,7 @@ def execute_backtest(req: BacktestRequest):
 
 @router.get("/portfolio")
 def get_portfolio():
-    _, stocks, stocks_map, ohlcv_map, _, _, _ = build_analytics_bundle()
+    provider, stocks, stocks_map, _, _, _ = build_fast_universe_scores()
     conn = get_connection()
     rows = conn.execute("SELECT symbol, tx_type, quantity, price, tx_date FROM portfolio_transactions WHERE portfolio_id = 1").fetchall()
     conn.close()
@@ -250,6 +300,10 @@ def get_portfolio():
         for sym, v in agg.items()
         if v["quantity"] > 0
     ]
+    ohlcv_map = {
+        h["symbol"]: (provider.fallback.get_ohlcv(h["symbol"], "1D") if hasattr(provider, "fallback") else provider.get_ohlcv(h["symbol"], "1D"))
+        for h in holdings
+    }
     analysis = analyze_portfolio_and_risk(holdings, stocks_map, ohlcv_map)
     ts_live = stocks[0]["as_of_timestamp"] if stocks else SNAPSHOT_TIMESTAMP
     src_live = stocks[0]["source_attribution"] if stocks else SOURCE_LABEL
@@ -276,17 +330,23 @@ def get_news():
 
 @router.get("/ipos")
 def get_ipos():
-    return {"ipos": IPO_DATA, "source_attribution": "NSE/BSE DRHP & Exchange Subscription Snapshot", "as_of_timestamp": SNAPSHOT_TIMESTAMP}
+    return get_live_ipos()
 
 
 @router.get("/mutual-funds")
-def get_mutual_funds():
-    return {"funds": MUTUAL_FUNDS_DATA, "source_attribution": "AMFI & Scheme Factsheet Reference Snapshot", "as_of_timestamp": SNAPSHOT_TIMESTAMP}
+def get_mutual_funds(search: str = "", category: str = "ALL", sort_by: str = "cagr_3y", order: str = "desc"):
+    funds, total_catalog = get_live_mutual_funds(search=search, category=category, sort_by=sort_by, order=order)
+    return {
+        "funds": funds,
+        "total_amfi_schemes": total_catalog,
+        "source_attribution": "LIVE AMFI NAV API (api.mfapi.in)",
+        "as_of_timestamp": funds[0].get("nav_date", SNAPSHOT_TIMESTAMP) if funds else SNAPSHOT_TIMESTAMP,
+    }
 
 
 @router.get("/macro")
 def get_macro():
-    return MACRO_DATA
+    return get_live_macro_data()
 
 
 @router.get("/watchlist")
@@ -319,15 +379,16 @@ def create_alert(a: AlertCreate):
 
 @router.post("/assistant")
 def query_assistant(req: AssistantQuery):
-    _, stocks, _, _, _, _, recs = build_analytics_bundle()
+    _, stocks, _, _, _, recs = build_fast_universe_scores()
     port = get_portfolio()
+    funds, _ = get_live_mutual_funds()
     bundle = {
         "stocks": stocks,
         "recommendations": recs,
         "news": get_live_news_items(),
-        "ipos": IPO_DATA,
-        "mutual_funds": MUTUAL_FUNDS_DATA,
-        "macro": MACRO_DATA,
+        "ipos": get_live_ipos().get("ipos", []),
+        "mutual_funds": funds,
+        "macro": get_live_macro_data(),
         "portfolio": port,
     }
     return generate_grounded_assistant_reply(req.query, bundle, api_key_override=req.gemini_api_key)
