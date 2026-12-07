@@ -269,10 +269,16 @@ class TwelveDataProvider(MarketDataProvider):
 _dev_provider = DevSampleProvider()
 
 
+_live_nse_singleton = None
+
+
 def get_active_provider() -> MarketDataProvider:
+    global _live_nse_singleton
     if settings.DATA_MODE == "live" and settings.TWELVE_DATA_API_KEY:
         return TwelveDataProvider(settings.TWELVE_DATA_API_KEY, _dev_provider)
     if settings.DATA_MODE == "live":
-        from app.providers.live_nse import LiveNSEMarketProvider
-        return LiveNSEMarketProvider(_dev_provider)
+        if _live_nse_singleton is None:
+            from app.providers.live_nse import LiveNSEMarketProvider
+            _live_nse_singleton = LiveNSEMarketProvider(_dev_provider)
+        return _live_nse_singleton
     return _dev_provider

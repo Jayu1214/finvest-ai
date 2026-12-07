@@ -1,5 +1,5 @@
 "use client";
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { apiGet, getSeedSnapshot } from "@/lib/api";
 import { AlertRule } from "@/types/finvest";
 
@@ -27,6 +27,8 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<any>(() => getSeedSnapshot());
   const [apiStatus, setApiStatus] = useState<"connecting" | "live" | "fallback">("connecting");
   const [lastFetchedAt, setLastFetchedAt] = useState<string>("");
+  const inFlightRef = useRef<boolean>(false);
+
   const [dark, setDark] = useState<boolean>(true);
   const [selectedSymbol, setSelectedSymbol] = useState<string>("RELIANCE");
   const [watchlist, setWatchlist] = useState<string[]>(["RELIANCE", "ICICIBANK", "HCLTECH", "LT", "BHARTIARTL", "SUNPHARMA"]);
@@ -39,45 +41,54 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
   ]);
 
   const refreshLiveData = useCallback(async () => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     setApiStatus("connecting");
-    const [overview, stocksRes, newsRes, iposRes, mfRes, macroRes, portRes] = await Promise.all([
-      apiGet<any>("/api/overview", 35000),
-      apiGet<any>("/api/stocks", 35000),
-      apiGet<any>("/api/news", 25000),
-      apiGet<any>("/api/ipos", 25000),
-      apiGet<any>("/api/mutual-funds", 25000),
-      apiGet<any>("/api/macro", 25000),
-      apiGet<any>("/api/portfolio", 35000),
-    ]);
 
-    if (overview && stocksRes?.stocks) {
-      setData((prev: any) => ({
-        ...prev,
-        meta: {
-          ...prev.meta,
-          data_mode: "live_runtime",
-          source_attribution: overview.source_attribution || "LIVE FastAPI Backend",
-          as_of_timestamp: overview.as_of_timestamp || new Date().toISOString(),
-        },
-        indices: overview.indices || prev.indices,
-        stocks: stocksRes.stocks,
-        recommendations: overview.top_ai_recommendations?.length ? overview.top_ai_recommendations : prev.recommendations,
-        news: newsRes?.articles || prev.news,
-        ipos: iposRes?.ipos || prev.ipos,
-        mutual_funds: mfRes?.funds || prev.mutual_funds,
-        macro: macroRes || prev.macro,
-        portfolio: portRes || prev.portfolio,
-      }));
-      setApiStatus("live");
-      setLastFetchedAt(new Date().toLocaleTimeString("en-IN", { hour12: true }));
-    } else {
-      setApiStatus("fallback");
+    try {
+      // Warm primary market & analytics cache first so subsequent endpoints return in <50ms
+      const overview = await apiGet<any>("/api/overview", 50000);
+      const [stocksRes, newsRes, iposRes, mfRes, macroRes, portRes] = await Promise.all([
+        apiGet<any>("/api/stocks", 45000),
+        apiGet<any>("/api/news", 30000),
+        apiGet<any>("/api/ipos", 30000),
+        apiGet<any>("/api/mutual-funds", 30000),
+        apiGet<any>("/api/macro", 30000),
+        apiGet<any>("/api/portfolio", 45000),
+      ]);
+
+      const anySuccess = Boolean(overview || stocksRes?.stocks || newsRes?.articles || portRes);
+      if (anySuccess) {
+        setData((prev: any) => ({
+          ...prev,
+          meta: {
+            ...prev.meta,
+            data_mode: "live_runtime",
+            source_attribution: overview?.source_attribution || stocksRes?.source_attribution || "LIVE FastAPI Backend",
+            as_of_timestamp: overview?.as_of_timestamp || stocksRes?.as_of_timestamp || new Date().toISOString(),
+          },
+          indices: overview?.indices || prev.indices,
+          stocks: stocksRes?.stocks || prev.stocks,
+          recommendations: overview?.top_ai_recommendations?.length ? overview.top_ai_recommendations : prev.recommendations,
+          news: newsRes?.articles || prev.news,
+          ipos: iposRes?.ipos || prev.ipos,
+          mutual_funds: mfRes?.funds || prev.mutual_funds,
+          macro: macroRes || prev.macro,
+          portfolio: portRes || prev.portfolio,
+        }));
+        setApiStatus("live");
+        setLastFetchedAt(new Date().toLocaleTimeString("en-IN", { hour12: true }));
+      } else {
+        setApiStatus("fallback");
+      }
+    } finally {
+      inFlightRef.current = false;
     }
   }, []);
 
   useEffect(() => {
     refreshLiveData();
-    const interval = setInterval(refreshLiveData, 60000);
+    const interval = setInterval(refreshLiveData, 90000);
     return () => clearInterval(interval);
   }, [refreshLiveData]);
 
