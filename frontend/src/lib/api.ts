@@ -9,15 +9,10 @@ export function getSeedSnapshot(): any {
   return seedData;
 }
 
-export async function fetchWithCache<T = any>(
-  path: string,
-  ttlMs = 30000,
-  timeoutMs = 12000
-): Promise<T | null> {
+export async function apiGet<T = any>(path: string, timeoutMs = 15000): Promise<T | null> {
   const now = Date.now();
   const hit = _cache.get(path);
-  if (hit && now - hit.ts < ttlMs) return hit.data as T;
-
+  if (hit && now - hit.ts < 30000) return hit.data as T;
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -32,20 +27,35 @@ export async function fetchWithCache<T = any>(
   return null;
 }
 
-export async function postAssistantQuery(query: string, geminiApiKey = ""): Promise<any> {
+export async function apiPost<T = any>(path: string, body: any, timeoutMs = 18000): Promise<T | null> {
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15000);
-    const res = await fetch(`${API_BASE}/api/assistant`, {
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const res = await fetch(`${API_BASE}${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query, gemini_api_key: geminiApiKey }),
+      body: JSON.stringify(body),
       signal: controller.signal,
     });
     clearTimeout(timer);
-    if (res.ok) return await res.json();
+    if (res.ok) return (await res.json()) as T;
   } catch {}
   return null;
+}
+
+export async function fetchWithCache<T = any>(
+  path: string,
+  ttlMs = 30000,
+  timeoutMs = 15000
+): Promise<T | null> {
+  const now = Date.now();
+  const hit = _cache.get(path);
+  if (hit && now - hit.ts < ttlMs) return hit.data as T;
+  return apiGet<T>(path, timeoutMs);
+}
+
+export async function postAssistantQuery(query: string, geminiApiKey = ""): Promise<any> {
+  return apiPost("/api/assistant", { query, gemini_api_key: geminiApiKey }, 15000);
 }
 
 export function formatINR(val: number, decimals = 2): string {

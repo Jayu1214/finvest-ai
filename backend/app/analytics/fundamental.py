@@ -18,7 +18,7 @@ def evaluate_fundamentals(stock: Dict[str, Any], all_stocks: List[Dict[str, Any]
     quality += 6.0 if f["fcf_cr"] > 10000 else 2.0
     quality = round(min(max(quality, 20.0), 96.0), 1)
 
-    dcf_upside_pct = ((f["intrinsic_value_dcf"] - stock["last_price"]) / stock["last_price"]) * 100.0
+    dcf_upside_pct = ((f["intrinsic_value_dcf"] - stock["last_price"]) / stock["last_price"]) * 100.0 if (stock.get("last_price") or 0) > 0 else 0.0
     pe_discount_pct = ((avg_sector_pe - f["pe"]) / max(avg_sector_pe, 1.0)) * 100.0
     val_score = 52.0 + dcf_upside_pct * 1.1 + pe_discount_pct * 0.5
     val_score = round(min(max(val_score, 18.0), 94.0), 1)
