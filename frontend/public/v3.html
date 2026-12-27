@@ -532,7 +532,8 @@ function handleGlobalSearch(q) {
   const box = document.getElementById('globalSearchResults');
   const term = (q || '').trim().toLowerCase();
   if (!term) { box.classList.add('hidden'); return; }
-  const hits = RAW_DATA.stocks.filter(s => s.sym.toLowerCase().includes(term) || s.name.toLowerCase().includes(term) || s.sec.toLowerCase().includes(term)).slice(0, 7);
+  const aliasHit = resolveAlias(term);
+  const hits = RAW_DATA.stocks.filter(s => s.sym.toLowerCase().includes(term) || s.name.toLowerCase().includes(term) || s.sec.toLowerCase().includes(term) || (aliasHit && s.sym === aliasHit.sym)).slice(0, 7);
   if (!hits.length) {
     box.innerHTML = `<div class="p-3 text-xs opacity-60">No stocks found matching "${q}"</div>`;
   } else {
@@ -1030,7 +1031,7 @@ function renderScreener(el) {
           <div class="flex justify-between text-[10px]"><span>Min AI Score</span><strong class="text-cyan-400 font-mono">${state.scr.minScore}</strong></div>
           <input type="range" min="0" max="85" step="5" value="${state.scr.minScore}" oninput="state.scr.minScore=Number(this.value); renderMain();" />
         </div>
-        <button onclick="exportScreenerCSV()" class="px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold flex items-center justify-center gap-1.5">
+        <button id="scrCsvBtn" onclick="exportScreenerCSV()" class="px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold flex items-center justify-center gap-1.5">
           <i data-lucide="download" class="w-4 h-4"></i> Export CSV (${rows.length})
         </button>
       </div>
@@ -1081,8 +1082,69 @@ function renderScreener(el) {
   `;
 }
 
+function renderScreenerRowsHtml(rows) {
+  if (!rows.length) {
+    return `<tr><td colspan="9" class="p-8 text-center opacity-60">No matching stocks in current loaded universe (${state.totalUniverse} stocks). Try clearing filters or searching by NSE symbol.</td></tr>`;
+  }
+  return rows.slice(0, 80).map(s => `
+    <tr class="hover:bg-slate-500/10 transition-colors">
+      <td class="px-4 py-3 cursor-pointer" onclick="navigate('analysis', '${s.sym}')">
+        <div class="font-bold text-cyan-400">${s.sym}</div>
+        <div class="text-[10px] truncate max-w-[160px]" style="color: var(--text-muted);">${s.name || s.sec}</div>
+      </td>
+      <td class="px-3 py-3 text-right font-mono tabular font-semibold">${fmtINR(s.p)}</td>
+      <td class="px-3 py-3 text-right font-mono tabular font-semibold ${clsChg(s.chg)}">${fmtPct(s.chg)}</td>
+      <td class="px-3 py-3 text-center"><span class="px-2 py-0.5 rounded-lg border font-mono font-bold ${scoreBadge(s.score)}">${s.score}</span></td>
+      <td class="px-3 py-3 text-right font-mono tabular font-semibold ${clsChg(s.fc30)}">${fmtPct(s.fc30)}</td>
+      <td class="px-3 py-3 text-right font-mono tabular">${s.f.pe ? s.f.pe.toFixed(1) + 'x' : '—'}</td>
+      <td class="px-3 py-3 text-right font-mono tabular">${s.f.roe ? s.f.roe.toFixed(1) + '%' : '—'}</td>
+      <td class="px-3 py-3 text-right font-mono tabular ${s.rsi > 70 ? 'text-rose-400' : s.rsi < 35 ? 'text-emerald-400' : ''}">${s.rsi.toFixed(1)}</td>
+      <td class="px-3 py-3 text-right">
+        <div class="inline-flex gap-1">
+          <button onclick="toggleWatchlist('${s.sym}')" class="p-1.5 rounded-lg surface-elevated ${state.watchlist.includes(s.sym) ? 'text-amber-400' : 'opacity-60'}" title="Toggle Watchlist">★</button>
+          <button onclick="navigate('analysis', '${s.sym}')" class="px-2 py-1 rounded-lg bg-cyan-500/15 text-cyan-400 font-semibold hover:bg-cyan-500/25">Open</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+let _scrFetchTimer = null;
 function renderScreenerTable() {
-  renderMain();
+  const rows = getFilteredStocks();
+  const tbody = document.getElementById('screenerTbody');
+  if (tbody) tbody.innerHTML = renderScreenerRowsHtml(rows);
+  const btn = document.getElementById('scrCsvBtn');
+  if (btn) btn.innerHTML = `<i data-lucide="download" class="w-4 h-4"></i> Export CSV (${rows.length})`;
+  if (window.lucide) lucide.createIcons();
+
+  // Live backend search if user types >= 2 chars and local hits are sparse
+  const q = (state.scr.q || '').trim();
+  if (q.length >= 2 && rows.length < 5) {
+    clearTimeout(_scrFetchTimer);
+    _scrFetchTimer = setTimeout(async () => {
+      const live = await fetchJson(`/api/stocks?search=${encodeURIComponent(q)}&limit=50`, 8000);
+      const arr = extractArray(live, ['stocks', 'items', 'data', 'results', 'universe']);
+      if (arr.length) {
+        let added = 0;
+        arr.forEach(rs => {
+          const ns = normalizeLiveStock(rs);
+          if (ns.sym && !RAW_DATA.stocks.some(x => x.sym === ns.sym)) {
+            RAW_DATA.stocks.push(ns);
+            added++;
+          }
+        });
+        if (added > 0) {
+          state.totalUniverse = Math.max(state.totalUniverse, RAW_DATA.stocks.length);
+          const updatedRows = getFilteredStocks();
+          const tb = document.getElementById('screenerTbody');
+          if (tb) tb.innerHTML = renderScreenerRowsHtml(updatedRows);
+          const b = document.getElementById('scrCsvBtn');
+          if (b) b.innerHTML = `<i data-lucide="download" class="w-4 h-4"></i> Export CSV (${updatedRows.length})`;
+        }
+      }
+    }, 250);
+  }
 }
 
 // ============ 4. AI DYNAMIC SCORER & RECOMMENDATIONS ============
@@ -1738,15 +1800,29 @@ async function sendChat(presetQ) {
       const data = await res.json();
       const reply = data?.reply || data?.answer || data?.response || data?.message;
       if (reply) {
-        state.chat[loadingIdx] = { role: 'assistant', text: reply };
-        renderMain();
-        return;
+        const isGenericTop5 = reply.includes('Top Quantitative Research Setups') && !ql.includes('top') && !ql.includes('pick') && !ql.includes('best') && !ql.includes('recommend');
+        if (!isGenericTop5) {
+          state.chat[loadingIdx] = { role: 'assistant', text: reply };
+          renderMain();
+          return;
+        }
       }
     }
   } catch (e) {}
 
   // Smart local grounded fallback (covers IPO, MF/SIP, News/Macro, Gainers/Losers, Compare, Stock, Portfolio)
-  const matched = RAW_DATA.stocks.filter(st => ql.includes(st.sym.toLowerCase())).slice(0, 2);
+  const aliasHit = resolveAlias(ql);
+  let matched = RAW_DATA.stocks.filter(st => ql.includes(st.sym.toLowerCase()) || (st.name && st.name.toLowerCase().split(' ').some(w => w.length >= 4 && ql.includes(w)))).slice(0, 2);
+  let aliasNote = '';
+  if (!matched.length && aliasHit) {
+    const target = RAW_DATA.stocks.find(st => st.sym === aliasHit.sym);
+    if (target) {
+      matched = [target];
+      if (aliasHit.alias.includes('jio')) {
+        aliasNote = `**Note:** Jio Platforms is currently a subsidiary of **Reliance Industries Ltd. (RELIANCE)** rather than a standalone listed NSE stock. Here is the analysis for its listed parent company, **RELIANCE**:\n\n`;
+      }
+    }
+  }
   let ans = '';
   if (ql.includes('ipo')) {
     const ipos = (RAW_DATA.ipos || []).slice(0, 6);
@@ -1769,7 +1845,7 @@ async function sendChat(presetQ) {
     ans = `Comparison (${a.sym} vs ${b.sym}):\n• ${a.sym}: CMP ${fmtINR(a.p)} | Score ${ra.score}/100 | P/E ${a.f.pe}x | ROE ${a.f.roe}%\n• ${b.sym}: CMP ${fmtINR(b.p)} | Score ${rb.score}/100 | P/E ${b.f.pe}x | ROE ${b.f.roe}%`;
   } else if (matched.length === 1) {
     const st = matched[0], r = RAW_DATA.recs[st.sym] || { score: 50, cls: 'Neutral', tl: {} }, fc = RAW_DATA.fc[st.sym]?.['30d'], t = RAW_DATA.tech[st.sym];
-    ans = `${st.name} (${st.sym})\n• CMP: ${fmtINR(st.p)} (${fmtPct(st.chg)}) | AI Score: ${r.score}/100 (${r.cls})\n• 30d Forecast: ${fc ? fmtINR(fc.pred) : '—'} (${fc ? fmtPct(fc.ret) : 'live pending'})\n• Tech: ${t?.ind?.supertrend_dir || 'Neutral'}, RSI ${t?.ind?.rsi_14 ?? '—'}\n• Ratios: P/E ${st.f.pe}x, ROE ${st.f.roe}%`;
+    ans = `${aliasNote}### ${st.name} (${st.sym})\n• CMP: ${fmtINR(st.p)} (${fmtPct(st.chg)}) | AI Score: ${r.score}/100 (${r.cls})\n• 30d Forecast: ${fc ? fmtINR(fc.pred) : '—'} (${fc ? fmtPct(fc.ret) : 'live pending'})\n• Tech: ${t?.ind?.supertrend_dir || 'Neutral'}, RSI ${t?.ind?.rsi_14 ?? '—'}\n• Ratios: P/E ${st.f.pe}x, ROE ${st.f.roe}%`;
   } else if (ql.includes('portfolio') || ql.includes('risk')) {
     const pf = RAW_DATA.portfolio.summary;
     ans = `Portfolio Snapshot:\n• Value: ${fmtINR(pf.current_value, 0)} (P&L: ${fmtPct(pf.unrealized_pnl_pct)})\n• Risk: Beta ${pf.portfolio_beta}, Sharpe ${pf.sharpe_ratio}, VaR(95%) ${fmtINR(pf.var_95_1d, 0)}, Max DD ${pf.max_drawdown_pct}%`;
@@ -1811,6 +1887,41 @@ function renderAssistant(el) {
 
 
 
+
+const STOCK_ALIASES = {
+  'jio': 'RELIANCE',
+  'jio platform': 'RELIANCE',
+  'jio platforms': 'RELIANCE',
+  'jio telecom': 'RELIANCE',
+  'ril': 'RELIANCE',
+  'airtel': 'BHARTIARTL',
+  'hdfc': 'HDFCBANK',
+  'icici': 'ICICIBANK',
+  'sbi': 'SBIN',
+  'state bank': 'SBIN',
+  'kotak': 'KOTAKBANK',
+  'l&t': 'LT',
+  'larsen': 'LT',
+  'maruti': 'MARUTI',
+  'mahindra': 'M&M',
+  'bajaj': 'BAJFINANCE',
+  'sun pharma': 'SUNPHARMA',
+  'dr reddy': 'DRREDDY',
+  'hul': 'HINDUNILVR',
+  'hindustan unilever': 'HINDUNILVR',
+  'infosys': 'INFY',
+  'tata consultancy': 'TCS',
+  'hcl': 'HCLTECH'
+};
+
+function resolveAlias(q) {
+  const ql = (q || '').toLowerCase();
+  for (const [k, sym] of Object.entries(STOCK_ALIASES)) {
+    if (ql.includes(k)) return { alias: k, sym };
+  }
+  return null;
+}
+
 // ============ MARKDOWN FORMATTER (for AI Assistant) ============
 function formatAiText(raw) {
   let t = String(raw || '')
@@ -1844,8 +1955,9 @@ function openPicker(id, q, onSelectFnName) {
   const box = document.getElementById(id + '_list');
   if (!box) return;
   const term = (q || '').trim().toLowerCase();
+  const aliasHit = term ? resolveAlias(term) : null;
   const matches = term
-    ? RAW_DATA.stocks.filter(x => x.sym.toLowerCase().includes(term) || (x.name || '').toLowerCase().includes(term)).slice(0, 15)
+    ? RAW_DATA.stocks.filter(x => x.sym.toLowerCase().includes(term) || (x.name || '').toLowerCase().includes(term) || (aliasHit && x.sym === aliasHit.sym)).slice(0, 15)
     : RAW_DATA.stocks.slice(0, 12);
 
   renderPickerItems(box, id, matches, onSelectFnName, term);

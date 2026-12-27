@@ -66,10 +66,38 @@ def generate_grounded_assistant_reply(
             pass
 
     q_lower = query.lower()
+    aliases = {
+        "jio": "RELIANCE",
+        "jio platform": "RELIANCE",
+        "jio platforms": "RELIANCE",
+        "ril": "RELIANCE",
+        "airtel": "BHARTIARTL",
+        "hdfc": "HDFCBANK",
+        "icici": "ICICIBANK",
+        "sbi": "SBIN",
+        "state bank": "SBIN",
+        "kotak": "KOTAKBANK",
+        "l&t": "LT",
+        "larsen": "LT",
+        "infosys": "INFY",
+        "hcl": "HCLTECH",
+        "bajaj": "BAJFINANCE",
+        "hul": "HINDUNILVR",
+    }
+    alias_note = ""
     matched_stocks = [
         s for s in stocks
         if s["symbol"].lower() in q_lower or any(word in q_lower for word in s["name"].lower().split()[:2] if len(word) > 3)
     ]
+    if not matched_stocks:
+        for k, sym in aliases.items():
+            if k in q_lower:
+                hit = next((s for s in stocks if s["symbol"] == sym), None)
+                if hit:
+                    matched_stocks = [hit]
+                    if "jio" in k:
+                        alias_note = "**Note:** Jio Platforms is a subsidiary of **Reliance Industries Ltd. (RELIANCE)** rather than a standalone listed NSE stock. Showing research for its parent company **RELIANCE**:\n\n"
+                    break
     rec_map = {r["symbol"]: r for r in recommendations}
 
     if len(matched_stocks) >= 2:
@@ -102,7 +130,7 @@ def generate_grounded_assistant_reply(
         rel_news = [n for n in news if s["symbol"] in n["related_symbols"]]
         news_line = rel_news[0]["headline"] if rel_news else "No company-specific breaking alert in current window."
         answer = (
-            f"### Company Research Brief: {s['name']} ({s['symbol']})\n\n"
+            f"{alias_note}### Company Research Brief: {s['name']} ({s['symbol']})\n\n"
             f"- **Market Price:** ₹{s['last_price']:,.2f} ({s['day_change_pct']:+.2f}% DoD) | **Market Cap:** ₹{s['market_cap_cr']:,} Cr ({s['cap_category']})\n"
             f"- **Quantitative Research Rating:** **{r.get('overall_score')}/100 — {r.get('classification')}** (Model `FINVEST-MFS-v2.0.0`)\n"
             f"- **Fundamentals & Valuation:** P/E {f['pe']}x (Forward {f['forward_pe']}x), P/B {f['pb']}x, ROE {f['roe']}%, Operating Margin {f['operating_margin']}%, 3Y EPS CAGR {f['eps_growth_3y']}%, Base DCF Estimate ₹{f['intrinsic_value_dcf']:,.2f}.\n"
