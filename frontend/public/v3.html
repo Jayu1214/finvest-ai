@@ -278,6 +278,7 @@ const state = {
   chat: [
     { role: 'assistant', text: 'Welcome to FINVEST AI v3. Ask me to analyze any NSE stock (e.g. "Analyze RELIANCE"), compare two stocks ("TCS vs INFY"), show top AI picks, or summarize sector leaders & portfolio risk.' }
   ],
+  alertSym: 'RELIANCE',
   apiUrl: 'https://finvest-ai-backend.onrender.com',
   liveConnected: false,
   totalUniverse: RAW_DATA.stocks.length
@@ -833,9 +834,7 @@ function renderPredictor(el) {
       <div class="flex flex-wrap items-center gap-3">
         <div>
           <label class="block text-[10px] uppercase font-bold tracking-wider mb-1" style="color: var(--text-muted);">Select Stock</label>
-          <select onchange="state.selectedSym=this.value; state.scenarioShift=0; renderMain();" class="px-3 py-2 rounded-xl surface-elevated text-xs font-bold focus:outline-none focus:ring-2 focus:ring-cyan-500/50">
-            ${RAW_DATA.stocks.map(x => `<option value="${x.sym}" ${x.sym === sym ? 'selected' : ''}>${x.sym} — ${x.name}</option>`).join('')}
-          </select>
+          ${stockSearchHtml('predStockSearch', sym, 'Search stock (e.g. RELIANCE, ZOMATO)...', 'onPickPredictor')}
         </div>
         <div>
           <label class="block text-[10px] uppercase font-bold tracking-wider mb-1" style="color: var(--text-muted);">Forecast Horizon</label>
@@ -1168,9 +1167,7 @@ function renderAnalysis(el) {
     <div class="surface-card p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
       <div class="space-y-1">
         <div class="flex flex-wrap items-center gap-2">
-          <select onchange="navigate('analysis', this.value)" class="px-2.5 py-1 rounded-lg surface-elevated text-sm font-extrabold">
-            ${RAW_DATA.stocks.map(x => `<option value="${x.sym}" ${x.sym === sym ? 'selected' : ''}>${x.sym}</option>`).join('')}
-          </select>
+          <div class="w-48">${stockSearchHtml('anStockSearch', sym, 'Search stock...', 'onPickAnalysis')}</div>
           <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${t.tr === 'Bullish' ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' : 'bg-amber-500/15 text-amber-400 border-amber-500/30'}">${t.tr}</span>
           <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold surface-elevated">${s.cap}</span>
           <button onclick="toggleWatchlist('${sym}')" class="px-2 py-0.5 rounded-full text-[10px] font-semibold border ${isFav ? 'bg-amber-500/20 text-amber-400 border-amber-500/30' : 'surface-elevated'}">${isFav ? '★ Watchlisted' : '☆ Watchlist'}</button>
@@ -1434,9 +1431,7 @@ function renderBacktester(el) {
     <div class="surface-card p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
       <div>
         <label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-muted);">Stock</label>
-        <select onchange="state.bt.sym=this.value; renderMain();" class="w-full px-3 py-2 rounded-xl surface-elevated font-bold">
-          ${RAW_DATA.stocks.map(s => `<option value="${s.sym}" ${s.sym === state.bt.sym ? 'selected' : ''}>${s.sym}</option>`).join('')}
-        </select>
+        ${stockSearchHtml('btStockSearch', state.bt.sym, 'Search stock...', 'onPickBacktest')}
       </div>
       <div>
         <label class="block text-[10px] font-bold uppercase mb-1" style="color: var(--text-muted);">Strategy</label>
@@ -1645,7 +1640,7 @@ function renderNews(el) {
 
 // ============ 12. WATCHLIST & ALERTS ============
 function addAlert() {
-  const sym = document.getElementById('alSym').value;
+  const sym = (document.getElementById('alSymVal')?.value || document.getElementById('alSymSearch')?.value || 'RELIANCE').trim().toUpperCase();
   const cond = document.getElementById('alCond').value;
   const target = Number(document.getElementById('alTarget').value);
   if (!target || target <= 0) return showToast('Enter a valid target price');
@@ -1690,7 +1685,7 @@ function renderWatchlist(el) {
       <div class="surface-card p-4 space-y-4">
         <h3 class="text-sm font-bold">Price Alert Engine</h3>
         <div class="space-y-2 text-xs">
-          <select id="alSym" class="w-full px-3 py-2 rounded-lg surface-elevated font-bold">${RAW_DATA.stocks.map(s => `<option value="${s.sym}">${s.sym}</option>`).join('')}</select>
+          <input type="hidden" id="alSymVal" value="${state.alertSym || 'RELIANCE'}" />${stockSearchHtml('alSymSearch', state.alertSym || 'RELIANCE', 'Search stock for alert...', 'onPickAlert')}
           <div class="flex gap-2">
             <select id="alCond" class="px-3 py-2 rounded-lg surface-elevated"><option value="Above">Crosses Above</option><option value="Below">Drops Below</option></select>
             <input id="alTarget" type="number" placeholder="Price ₹" class="flex-1 min-w-0 px-3 py-2 rounded-lg surface-elevated font-mono" />
@@ -1756,7 +1751,7 @@ async function sendChat(presetQ) {
   if (ql.includes('ipo')) {
     const ipos = (RAW_DATA.ipos || []).slice(0, 6);
     ans = ipos.length
-      ? `Active & Upcoming IPOs (${RAW_DATA.ipos.length} total):\n` + ipos.map(i => `• ${i.company || i.name} (${i.segment || 'IPO'} • ${i.status || 'Open'}): Band ₹${(i.price_band || [0,0])[0]}–${(i.price_band || [0,0])[1]} | Sub: ${i.subscription?.total ?? '—'}x | Score: ${i.research_score ?? '—'}`).join('\n')
+      ? `Active & Upcoming IPOs (${RAW_DATA.ipos.length} total):\n` + ipos.map(i => `• ${i.company || i.name} (${i.segment || 'IPO'} • ${i.status || 'Open'}): Band ${formatIpoBand(i)} | Sub: ${i.subscription?.total ? i.subscription.total + 'x' : 'Live'} | Score: ${i.research_score ?? '—'}`).join('\n')
       : 'No IPO records loaded right now. Open the IPO Intelligence tab to view the latest pipeline.';
   } else if (ql.includes('mutual') || ql.includes(' mf') || ql === 'mf' || ql.includes('sip') || ql.includes('fund')) {
     const mfs = (RAW_DATA.mutual_funds || []).slice(0, 5);
@@ -1802,7 +1797,7 @@ function renderAssistant(el) {
           <div class="flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}">
             <div class="max-w-[85%] rounded-2xl px-4 py-2.5 text-xs leading-relaxed whitespace-pre-line ${
               m.role === 'user' ? 'bg-cyan-600 text-white' : 'surface-elevated'
-            }">${m.text}</div>
+            }">${m.role === 'user' ? m.text.replace(/&/g,'&amp;').replace(/</g,'&lt;') : formatAiText(m.text)}</div>
           </div>
         `).join('')}
       </div>
@@ -1814,6 +1809,126 @@ function renderAssistant(el) {
   `;
 }
 
+
+
+// ============ MARKDOWN FORMATTER (for AI Assistant) ============
+function formatAiText(raw) {
+  let t = String(raw || '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  t = t.replace(/^###\s+(.+)$/gm, '<div class="font-bold text-cyan-400 text-xs mt-1 mb-1">$1</div>');
+  t = t.replace(/^##\s+(.+)$/gm, '<div class="font-extrabold text-sm mt-1 mb-1">$1</div>');
+  t = t.replace(/\*\*(.+?)\*\*/g, '<strong class="font-bold text-slate-100">$1</strong>');
+  t = t.replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 rounded bg-slate-500/20 font-mono text-[10px]">$1</code>');
+  return t;
+}
+
+// ============ REUSABLE LIVE STOCK SEARCH INPUT (replaces <select> dropdowns) ============
+function stockSearchHtml(id, currentSym, placeholder, onSelectFnName) {
+  const cur = getStock(currentSym);
+  return `
+    <div class="relative w-full min-w-[210px]">
+      <i data-lucide="search" class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 opacity-50 pointer-events-none"></i>
+      <input id="${id}" type="text" value="${cur ? cur.sym : (currentSym || '')}"
+        placeholder="${placeholder || 'Search symbol or company...'}"
+        autocomplete="off"
+        class="w-full pl-8 pr-3 py-2 rounded-xl surface-elevated text-xs font-bold focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+        onfocus="openPicker('${id}', this.value, '${onSelectFnName}')"
+        oninput="openPicker('${id}', this.value, '${onSelectFnName}')" />
+      <div id="${id}_list" class="hidden absolute left-0 right-0 top-full mt-1 rounded-xl border shadow-2xl z-50 max-h-64 overflow-y-auto" style="background: var(--bg-card); border-color: var(--border-subtle);"></div>
+    </div>
+  `;
+}
+
+let _pickerTimer = null;
+function openPicker(id, q, onSelectFnName) {
+  const box = document.getElementById(id + '_list');
+  if (!box) return;
+  const term = (q || '').trim().toLowerCase();
+  const matches = term
+    ? RAW_DATA.stocks.filter(x => x.sym.toLowerCase().includes(term) || (x.name || '').toLowerCase().includes(term)).slice(0, 15)
+    : RAW_DATA.stocks.slice(0, 12);
+
+  renderPickerItems(box, id, matches, onSelectFnName, term);
+  box.classList.remove('hidden');
+
+  // If user typed >= 2 chars and we have few local hits, also query live Render backend
+  if (term.length >= 2 && matches.length < 5) {
+    clearTimeout(_pickerTimer);
+    _pickerTimer = setTimeout(async () => {
+      const live = await fetchJson(`/api/stocks?search=${encodeURIComponent(term)}&limit=20`, 8000);
+      const arr = extractArray(live, ['stocks', 'items', 'data', 'results']);
+      if (arr.length) {
+        arr.forEach(rs => {
+          const ns = normalizeLiveStock(rs);
+          if (ns.sym && !RAW_DATA.stocks.some(x => x.sym === ns.sym)) RAW_DATA.stocks.push(ns);
+        });
+        state.totalUniverse = Math.max(state.totalUniverse, RAW_DATA.stocks.length);
+        const updated = RAW_DATA.stocks.filter(x => x.sym.toLowerCase().includes(term) || (x.name || '').toLowerCase().includes(term)).slice(0, 15);
+        renderPickerItems(box, id, updated, onSelectFnName, term);
+      }
+    }, 220);
+  }
+}
+
+function renderPickerItems(box, id, list, onSelectFnName, term) {
+  if (!list.length) {
+    box.innerHTML = `<div class="p-3 text-xs opacity-60">No match for "${term}". Checking live NSE...</div>`;
+    return;
+  }
+  box.innerHTML = list.map(x => `
+    <button type="button" onmousedown="pickStockFromBox('${id}', '${x.sym}', '${onSelectFnName}')"
+      class="w-full px-3 py-2 text-left flex items-center justify-between hover:bg-cyan-500/15 border-b last:border-b-0 text-xs" style="border-color: var(--border-subtle);">
+      <div class="min-w-0">
+        <div class="font-bold text-cyan-400">${x.sym}</div>
+        <div class="text-[10px] truncate opacity-70">${x.name || x.sec}</div>
+      </div>
+      <div class="text-right font-mono shrink-0 ml-2">
+        <div>${fmtINR(x.p)}</div>
+        <div class="text-[10px] ${clsChg(x.chg)}">${fmtPct(x.chg)}</div>
+      </div>
+    </button>
+  `).join('');
+}
+
+function pickStockFromBox(id, sym, onSelectFnName) {
+  const inp = document.getElementById(id);
+  const box = document.getElementById(id + '_list');
+  if (inp) inp.value = sym;
+  if (box) box.classList.add('hidden');
+  if (typeof window[onSelectFnName] === 'function') window[onSelectFnName](sym);
+}
+
+function onPickPredictor(sym) { state.selectedSym = sym; state.scenarioShift = 0; renderMain(); }
+function onPickAnalysis(sym) { navigate('analysis', sym); }
+function onPickBacktest(sym) { state.bt.sym = sym; renderMain(); }
+function onPickAlert(sym) { state.alertSym = sym; const el = document.getElementById('alSymVal'); if (el) el.value = sym; }
+
+document.addEventListener('click', (e) => {
+  document.querySelectorAll('[id$="_list"]').forEach(box => {
+    const inpId = box.id.replace('_list', '');
+    const inp = document.getElementById(inpId);
+    if (!box.contains(e.target) && e.target !== inp) box.classList.add('hidden');
+  });
+});
+
+function extractArray(payload, keys) {
+  if (Array.isArray(payload)) return payload;
+  if (!payload || typeof payload !== 'object') return [];
+  for (const k of keys) {
+    if (Array.isArray(payload[k])) return payload[k];
+  }
+  return [];
+}
+
+function formatIpoBand(ipo) {
+  if (Array.isArray(ipo.price_band) && ipo.price_band.length >= 2 && (ipo.price_band[0] || ipo.price_band[1])) {
+    return `₹${ipo.price_band[0]}–${ipo.price_band[1]}`;
+  }
+  if (ipo.price_band && typeof ipo.price_band === 'string') return ipo.price_band;
+  if (ipo.band) return ipo.band;
+  if (ipo.price_min && ipo.price_max) return `₹${ipo.price_min}–${ipo.price_max}`;
+  return 'TBA';
+}
 
 // ============ LIVE RENDER API HYDRATION ============
 function apiBase() {
@@ -1890,7 +2005,7 @@ async function syncLiveBackend() {
     synced = true;
   }
 
-  const rawStocks = Array.isArray(stocksRes) ? stocksRes : (stocksRes?.stocks || stocksRes?.items || []);
+  const rawStocks = extractArray(stocksRes, ['stocks', 'items', 'data', 'results', 'universe']);
   if (rawStocks.length > 0) {
     const existingMap = new Map(RAW_DATA.stocks.map(x => [x.sym, x]));
     rawStocks.forEach(rs => {
@@ -1924,13 +2039,13 @@ async function syncLiveBackend() {
     synced = true;
   }
 
-  const rawIpos = Array.isArray(iposRes) ? iposRes : (iposRes?.ipos || iposRes?.items || []);
+  const rawIpos = extractArray(iposRes, ['ipos', 'items', 'data', 'results']);
   if (rawIpos.length > 0) { RAW_DATA.ipos = rawIpos; synced = true; }
 
-  const rawMf = Array.isArray(mfRes) ? mfRes : (mfRes?.mutual_funds || mfRes?.schemes || mfRes?.items || []);
+  const rawMf = extractArray(mfRes, ['mutual_funds', 'schemes', 'items', 'data', 'results']);
   if (rawMf.length > 0) { RAW_DATA.mutual_funds = rawMf; synced = true; }
 
-  const rawNews = Array.isArray(newsRes) ? newsRes : (newsRes?.news || newsRes?.items || []);
+  const rawNews = extractArray(newsRes, ['news', 'items', 'data', 'results']);
   if (rawNews.length > 0) { RAW_DATA.news = rawNews; synced = true; }
 
   if (synced) {
