@@ -2,6 +2,7 @@ import asyncio
 import json
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from app.core.config import settings
 from app.core.security import rate_limiter
 from app.db.database import init_db, get_connection
@@ -11,8 +12,10 @@ from app.api.v1.router import router as v1_router
 
 app = FastAPI(
     title="FINVEST AI Enterprise — Indian Financial Intelligence Terminal API",
-    version=settings.APP_VERSION,
+    version="3.0.0",
 )
+
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 app.add_middleware(
     CORSMiddleware,
@@ -91,3 +94,11 @@ async def websocket_market_pulse(websocket: WebSocket):
             await asyncio.sleep(5)
     except WebSocketDisconnect:
         pass
+
+
+@app.middleware("http")
+async def add_cache_headers(request: Request, call_next):
+    response = await call_next(request)
+    if request.method == "GET" and request.url.path.startswith("/api/"):
+        response.headers.setdefault("Cache-Control", "public, max-age=30, stale-while-revalidate=120")
+    return response

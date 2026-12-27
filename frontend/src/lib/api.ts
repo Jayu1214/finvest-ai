@@ -1,48 +1,51 @@
 import seedData from "./seedData.json";
 
-export const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "https://finvest-ai-backend.onrender.com").replace(/\/$/, "");
+export const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL || "https://finvest-ai-backend.onrender.com";
+
+const _cache = new Map<string, { ts: number; data: any }>();
 
 export function getSeedSnapshot(): any {
   return seedData;
 }
 
-export async function apiGet<T>(path: string, timeoutMs = 15000): Promise<T | null> {
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    const res = await fetch(`${API_BASE}${path}`, {
-      cache: "no-store",
-      signal: controller.signal,
-    });
-    clearTimeout(timer);
-    if (!res.ok) return null;
-    return (await res.json()) as T;
-  } catch {
-    return null;
-  }
-}
+export async function fetchWithCache<T = any>(
+  path: string,
+  ttlMs = 30000,
+  timeoutMs = 12000
+): Promise<T | null> {
+  const now = Date.now();
+  const hit = _cache.get(path);
+  if (hit && now - hit.ts < ttlMs) return hit.data as T;
 
-export async function apiPost<T>(path: string, body: any, timeoutMs = 15000): Promise<T | null> {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
-    const res = await fetch(`${API_BASE}${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      cache: "no-store",
-      signal: controller.signal,
-    });
+    const res = await fetch(`${API_BASE}${path}`, { signal: controller.signal });
     clearTimeout(timer);
-    if (!res.ok) return null;
-    return (await res.json()) as T;
-  } catch {
-    return null;
-  }
+    if (res.ok) {
+      const data = await res.json();
+      _cache.set(path, { ts: now, data });
+      return data as T;
+    }
+  } catch {}
+  return null;
 }
 
 export async function postAssistantQuery(query: string, geminiApiKey = ""): Promise<any> {
-  return apiPost("/api/assistant", { query, gemini_api_key: geminiApiKey }, 20000);
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    const res = await fetch(`${API_BASE}/api/assistant`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query, gemini_api_key: geminiApiKey }),
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (res.ok) return await res.json();
+  } catch {}
+  return null;
 }
 
 export function formatINR(val: number, decimals = 2): string {
