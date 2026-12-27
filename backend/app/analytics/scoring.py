@@ -31,8 +31,9 @@ def compute_multi_factor_score(
     total_w = sum(weights.values()) or 1.0
     norm_w = {k: v / total_w for k, v in weights.items()}
 
-    rsi = tech_suite["indicators"]["rsi_14"]
-    macd_hist = tech_suite["indicators"]["macd_hist"]
+    ind = tech_suite.get("indicators") or {}
+    rsi = float(ind.get("rsi_14", 50.0))
+    macd_hist = float(ind.get("macd_hist", 0.0))
     momentum_score = 52.0 + stock["day_change_pct"] * 4.5 + (6.0 if macd_hist > 0 else -5.0)
     if 52 <= rsi <= 70:
         momentum_score += 8.0
@@ -57,7 +58,7 @@ def compute_multi_factor_score(
 
     factors = {
         "fundamental": fund_eval["fundamental_score"],
-        "technical": tech_suite["technical_score"],
+        "technical": float(tech_suite.get("technical_score", 50.0)),
         "valuation": fund_eval["valuation_score"],
         "momentum": momentum_score,
         "growth": fund_eval["growth_score"],
@@ -79,7 +80,7 @@ def compute_multi_factor_score(
         label = "Negative setup"
 
     price = stock["last_price"]
-    atr = tech_suite["indicators"]["atr_14"]
+    atr = float(ind.get("atr_14", max(price * 0.02, 1.0)))
     entry_low = round(price - 0.6 * atr, 2)
     entry_high = round(price + 0.25 * atr, 2)
     target_1 = round(price + 2.2 * atr, 2)
@@ -113,11 +114,11 @@ def compute_multi_factor_score(
             "target_1": target_1,
             "target_2": target_2,
             "stop_loss_reference": stop_loss,
-            "support": tech_suite["support_levels"][0],
-            "resistance": tech_suite["resistance_levels"][-1],
+            "support": (tech_suite.get("support_levels") or [round(price * 0.95, 2)])[0],
+            "resistance": (tech_suite.get("resistance_levels") or [round(price * 1.05, 2)])[-1],
         },
-        "bullish_scenario": f"Sustained hold above ₹{tech_suite['indicators']['ema_20']} (20-EMA) with volume expansion opens path toward ₹{target_1}–₹{target_2}.",
-        "bearish_scenario": f"Failure to hold ₹{stop_loss} invalidation level amid macro or sector headwinds could retest ₹{tech_suite['support_levels'][0]}.",
+        "bullish_scenario": f"Sustained hold above ₹{ind.get('ema_20', round(price, 2))} (20-EMA) with volume expansion opens path toward ₹{target_1}–₹{target_2}.",
+        "bearish_scenario": f"Failure to hold ₹{stop_loss} invalidation level amid macro or sector headwinds could retest ₹{(tech_suite.get('support_levels') or [round(price * 0.95, 2)])[0]}.",
         "conflicting_signals": conflicts,
         "missing_data_indicators": [],
         "model_version": "FINVEST-MFS-v2.0.0",
