@@ -231,7 +231,7 @@ const RAW_DATA = {"meta":{"app_name":"FINVEST AI Enterprise","version":"2.0.0","
 const NAV_ITEMS = [
   { id: 'overview', label: 'Overview', icon: 'layout-dashboard', badge: '' },
   { id: 'predictor', label: 'AI Predictor Lab', icon: 'brain-circuit', badge: 'AI' },
-  { id: 'screener', label: 'Stock Screener', icon: 'sliders-horizontal', badge: '30' },
+  { id: 'screener', label: 'Stock Screener', icon: 'sliders-horizontal', badge: 'LIVE' },
   { id: 'recommendations', label: 'AI Scorer & Picks', icon: 'trophy', badge: '' },
   { id: 'analysis', label: 'Stock Workspace', icon: 'candlestick-chart', badge: '' },
   { id: 'technical', label: 'Technical Scanner', icon: 'activity', badge: '' },
@@ -278,7 +278,9 @@ const state = {
   chat: [
     { role: 'assistant', text: 'Welcome to FINVEST AI v3. Ask me to analyze any NSE stock (e.g. "Analyze RELIANCE"), compare two stocks ("TCS vs INFY"), show top AI picks, or summarize sector leaders & portfolio risk.' }
   ],
-  apiUrl: ''
+  apiUrl: 'https://finvest-ai-backend.onrender.com',
+  liveConnected: false,
+  totalUniverse: RAW_DATA.stocks.length
 };
 
 let charts = {};
@@ -290,7 +292,7 @@ try {
   if (Array.isArray(saved.watchlist)) state.watchlist = saved.watchlist;
   if (Array.isArray(saved.alerts)) state.alerts = saved.alerts;
   if (typeof saved.dark === 'boolean') state.dark = saved.dark;
-  if (typeof saved.apiUrl === 'string') state.apiUrl = saved.apiUrl;
+  if (typeof saved.apiUrl === 'string' && saved.apiUrl.trim()) state.apiUrl = saved.apiUrl.trim();
 } catch (e) {}
 
 function persist() {
@@ -370,7 +372,7 @@ function renderNav() {
   const nav = document.getElementById('sideNav');
   nav.innerHTML = NAV_ITEMS.map(item => {
     const active = state.view === item.id;
-    const badge = item.id === 'watchlist' ? String(state.watchlist.length) : item.badge;
+    const badge = item.id === 'watchlist' ? String(state.watchlist.length) : item.id === 'screener' ? String(state.totalUniverse || RAW_DATA.stocks.length) : item.badge;
     return `
       <button onclick="navigate('${item.id}')" class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-medium transition-all ${
         active
@@ -1052,7 +1054,7 @@ function renderScreener(el) {
             </tr>
           </thead>
           <tbody id="screenerTbody" class="divide-y" style="border-color: var(--border-subtle);">
-            ${rows.map(s => `
+            ${rows.slice(0, 80).map(s => `
               <tr class="hover:bg-slate-500/10 transition-colors">
                 <td class="px-4 py-3 cursor-pointer" onclick="navigate('analysis', '${s.sym}')">
                   <div class="font-bold text-cyan-400">${s.sym}</div>
@@ -1716,30 +1718,71 @@ function renderWatchlist(el) {
 }
 
 // ============ 13. AI RESEARCH ASSISTANT ============
-function sendChat(presetQ) {
+async function sendChat(presetQ) {
   const inp = document.getElementById('chatInput');
   const q = (presetQ || inp?.value || '').trim();
   if (!q) return;
+  if (inp) inp.value = '';
   state.chat.push({ role: 'user', text: q });
   const ql = q.toLowerCase();
-  const matched = RAW_DATA.stocks.filter(s => ql.includes(s.sym.toLowerCase()));
+  const loadingIdx = state.chat.push({ role: 'assistant', text: 'Checking live FINVEST AI engine...' }) - 1;
+  renderMain();
+
+  // Try live Render backend /api/assistant first
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 14000);
+    const res = await fetch(apiBase() + '/api/assistant', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query: q, gemini_api_key: '' }),
+      signal: ctrl.signal
+    });
+    clearTimeout(timer);
+    if (res.ok) {
+      const data = await res.json();
+      const reply = data?.reply || data?.answer || data?.response || data?.message;
+      if (reply) {
+        state.chat[loadingIdx] = { role: 'assistant', text: reply };
+        renderMain();
+        return;
+      }
+    }
+  } catch (e) {}
+
+  // Smart local grounded fallback (covers IPO, MF/SIP, News/Macro, Gainers/Losers, Compare, Stock, Portfolio)
+  const matched = RAW_DATA.stocks.filter(st => ql.includes(st.sym.toLowerCase())).slice(0, 2);
   let ans = '';
-  if (matched.length >= 2) {
+  if (ql.includes('ipo')) {
+    const ipos = (RAW_DATA.ipos || []).slice(0, 6);
+    ans = ipos.length
+      ? `Active & Upcoming IPOs (${RAW_DATA.ipos.length} total):\n` + ipos.map(i => `• ${i.company || i.name} (${i.segment || 'IPO'} • ${i.status || 'Open'}): Band ₹${(i.price_band || [0,0])[0]}–${(i.price_band || [0,0])[1]} | Sub: ${i.subscription?.total ?? '—'}x | Score: ${i.research_score ?? '—'}`).join('\n')
+      : 'No IPO records loaded right now. Open the IPO Intelligence tab to view the latest pipeline.';
+  } else if (ql.includes('mutual') || ql.includes(' mf') || ql === 'mf' || ql.includes('sip') || ql.includes('fund')) {
+    const mfs = (RAW_DATA.mutual_funds || []).slice(0, 5);
+    ans = `Top Direct Growth Mutual Funds (${RAW_DATA.mutual_funds.length} loaded):\n` + mfs.map(m => `• ${m.name} (${m.category || 'Equity'}): 3Y ${m.cagr_3y ?? '—'}% | 5Y ${m.cagr_5y ?? '—'}% | Sharpe ${m.sharpe_ratio ?? '—'}`).join('\n');
+  } else if (ql.includes('news') || ql.includes('rbi') || ql.includes('macro') || ql.includes('gdp') || ql.includes('inflation')) {
+    const ns = (RAW_DATA.news || []).slice(0, 4);
+    ans = `Latest Market & Macro Catalysts:\n` + ns.map(n => `• [${n.sentiment || 'Neutral'}] ${n.headline}`).join('\n');
+  } else if (ql.includes('gainer') || ql.includes('loser') || ql.includes('top move')) {
+    const sorted = [...RAW_DATA.stocks].sort((a, b) => b.chg - a.chg);
+    ans = `Top Gainers:\n` + sorted.slice(0, 4).map(st => `• ${st.sym}: ${fmtINR(st.p)} (${fmtPct(st.chg)})`).join('\n') +
+          `\n\nTop Losers:\n` + sorted.slice(-4).reverse().map(st => `• ${st.sym}: ${fmtINR(st.p)} (${fmtPct(st.chg)})`).join('\n');
+  } else if (matched.length >= 2) {
     const [a, b] = matched;
-    const ra = RAW_DATA.recs[a.sym], rb = RAW_DATA.recs[b.sym];
-    const fa = RAW_DATA.fc[a.sym]?.['30d'], fb = RAW_DATA.fc[b.sym]?.['30d'];
-    ans = `Side-by-side comparison (${a.sym} vs ${b.sym}):\n• ${a.sym}: CMP ${fmtINR(a.p)} | AI Score ${ra.score}/100 | 30d Target ${fa ? fmtINR(fa.pred) : '—'} (${fa ? fmtPct(fa.ret) : ''}) | P/E ${a.f.pe}x | ROE ${a.f.roe}%\n• ${b.sym}: CMP ${fmtINR(b.p)} | AI Score ${rb.score}/100 | 30d Target ${fb ? fmtINR(fb.pred) : '—'} (${fb ? fmtPct(fb.ret) : ''}) | P/E ${b.f.pe}x | ROE ${b.f.roe}%\n\nEdge: ${ra.score >= rb.score ? a.sym : b.sym} currently leads on multi-factor score.`;
+    const ra = RAW_DATA.recs[a.sym] || { score: 50 }, rb = RAW_DATA.recs[b.sym] || { score: 50 };
+    ans = `Comparison (${a.sym} vs ${b.sym}):\n• ${a.sym}: CMP ${fmtINR(a.p)} | Score ${ra.score}/100 | P/E ${a.f.pe}x | ROE ${a.f.roe}%\n• ${b.sym}: CMP ${fmtINR(b.p)} | Score ${rb.score}/100 | P/E ${b.f.pe}x | ROE ${b.f.roe}%`;
   } else if (matched.length === 1) {
-    const s = matched[0], r = RAW_DATA.recs[s.sym], fc = RAW_DATA.fc[s.sym]?.['30d'], t = RAW_DATA.tech[s.sym];
-    ans = `${s.name} (${s.sym})\n• CMP: ${fmtINR(s.p)} (${fmtPct(s.chg)}) | AI Score: ${r.score}/100 (${r.cls})\n• 30d Forecast: ${fc ? fmtINR(fc.pred) : '—'} (${fc ? fmtPct(fc.ret) : ''}, Bull prob ${fc?.pp}%)\n• Tech: ${t.ind.supertrend_dir}, RSI ${t.ind.rsi_14}, Target 1 ${fmtINR(r.tl.target_1)}, SL ${fmtINR(r.tl.stop_loss_reference)}\n• Valuation: P/E ${s.f.pe}x, ROE ${s.f.roe}%, DCF ${fmtINR(RAW_DATA.fund[s.sym].dcf)}`;
+    const st = matched[0], r = RAW_DATA.recs[st.sym] || { score: 50, cls: 'Neutral', tl: {} }, fc = RAW_DATA.fc[st.sym]?.['30d'], t = RAW_DATA.tech[st.sym];
+    ans = `${st.name} (${st.sym})\n• CMP: ${fmtINR(st.p)} (${fmtPct(st.chg)}) | AI Score: ${r.score}/100 (${r.cls})\n• 30d Forecast: ${fc ? fmtINR(fc.pred) : '—'} (${fc ? fmtPct(fc.ret) : 'live pending'})\n• Tech: ${t?.ind?.supertrend_dir || 'Neutral'}, RSI ${t?.ind?.rsi_14 ?? '—'}\n• Ratios: P/E ${st.f.pe}x, ROE ${st.f.roe}%`;
   } else if (ql.includes('portfolio') || ql.includes('risk')) {
     const pf = RAW_DATA.portfolio.summary;
-    ans = `Portfolio Snapshot:\n• Value: ${fmtINR(pf.current_value, 0)} (Unrealized P&L: ${fmtPct(pf.unrealized_pnl_pct)})\n• Risk: Beta ${pf.portfolio_beta}, Sharpe ${pf.sharpe_ratio}, 1-Day VaR(95%) ${fmtINR(pf.var_95_1d, 0)}, Max DD ${pf.max_drawdown_pct}%`;
+    ans = `Portfolio Snapshot:\n• Value: ${fmtINR(pf.current_value, 0)} (P&L: ${fmtPct(pf.unrealized_pnl_pct)})\n• Risk: Beta ${pf.portfolio_beta}, Sharpe ${pf.sharpe_ratio}, VaR(95%) ${fmtINR(pf.var_95_1d, 0)}, Max DD ${pf.max_drawdown_pct}%`;
   } else {
     const top = [...RAW_DATA.stocks].sort((a, b) => (RAW_DATA.recs[b.sym]?.score || 0) - (RAW_DATA.recs[a.sym]?.score || 0)).slice(0, 5);
-    ans = `Top 5 AI-Scored NSE Setups right now:\n` + top.map((s, i) => `${i + 1}. ${s.sym}: Score ${RAW_DATA.recs[s.sym].score}/100 | CMP ${fmtINR(s.p)} | 30d ${fmtPct(RAW_DATA.fc[s.sym]?.['30d']?.ret || 0)}`).join('\n');
+    ans = `Top 5 AI-Scored Setups (from ${state.totalUniverse.toLocaleString('en-IN')} NSE stocks):\n` + top.map((st, i) => `${i + 1}. ${st.sym}: Score ${RAW_DATA.recs[st.sym]?.score ?? 50}/100 | CMP ${fmtINR(st.p)} (${fmtPct(st.chg)})`).join('\n');
   }
-  state.chat.push({ role: 'assistant', text: ans });
+  state.chat[loadingIdx] = { role: 'assistant', text: ans };
   renderMain();
 }
 
@@ -1749,7 +1792,7 @@ function renderAssistant(el) {
       <div class="p-4 border-b flex flex-wrap gap-2 items-center justify-between" style="border-color: var(--border-subtle);">
         <div class="flex items-center gap-2 font-bold text-sm"><i data-lucide="sparkles" class="w-4 h-4 text-violet-400"></i> AI Research Assistant</div>
         <div class="flex flex-wrap gap-1.5 text-[11px]">
-          ${['Top AI picks', 'Compare TCS vs INFY', 'Analyze RELIANCE', 'Portfolio risk'].map(p => `
+          ${['Top AI picks', 'Active IPOs', 'Top Mutual Funds', 'Compare TCS vs INFY', 'Portfolio risk'].map(p => `
             <button onclick="sendChat('${p}')" class="px-2.5 py-1 rounded-lg surface-elevated hover:bg-cyan-500/15 hover:text-cyan-400">${p}</button>
           `).join('')}
         </div>
@@ -1771,12 +1814,146 @@ function renderAssistant(el) {
   `;
 }
 
+
+// ============ LIVE RENDER API HYDRATION ============
+function apiBase() {
+  return (state.apiUrl || 'https://finvest-ai-backend.onrender.com').replace(/\/+$/, '');
+}
+
+async function fetchJson(path, timeoutMs = 15000) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(apiBase() + path, { signal: ctrl.signal });
+    clearTimeout(t);
+    if (res.ok) return await res.json();
+  } catch (e) {
+    clearTimeout(t);
+  }
+  return null;
+}
+
+function normalizeLiveStock(st) {
+  const sym = st.symbol || st.sym;
+  const f = st.fundamentals || st.f || {};
+  return {
+    sym,
+    name: st.name || sym,
+    sec: st.sector || st.sec || 'Equity',
+    ind: st.industry || st.ind || '',
+    cap: st.cap_category || st.cap || 'Equity',
+    mcap: Number(st.market_cap_cr ?? st.mcap ?? 0),
+    p: Number(st.last_price ?? st.p ?? 0),
+    pc: Number(st.prev_close ?? st.pc ?? st.last_price ?? 0),
+    chg: Number(st.day_change_pct ?? st.chg ?? 0),
+    vol: Number(st.volume ?? st.vol ?? 0),
+    del: Number(st.delivery_pct ?? st.del ?? 50),
+    beta: Number(st.beta ?? 1.0),
+    f: {
+      pe: Number(f.pe ?? 0),
+      roe: Number(f.roe ?? 0),
+      debt_to_equity: Number(f.debt_to_equity ?? 0),
+      pb: Number(f.pb ?? 0),
+      dividend_yield: Number(f.dividend_yield ?? 0),
+      intrinsic_value_dcf: Number(f.intrinsic_value_dcf ?? 0)
+    },
+    hist: f.history || st.hist || []
+  };
+}
+
+function updateLiveBadge(connected, label) {
+  state.liveConnected = connected;
+  const st = document.getElementById('sidebarStatusText');
+  const uv = document.getElementById('sidebarUniverse');
+  const btn = document.getElementById('livePulseBtn');
+  if (st) st.textContent = label || (connected ? 'Live Render API' : 'Snapshot + Sim');
+  if (uv) uv.textContent = `${state.totalUniverse} NSE`;
+  if (btn && connected) {
+    btn.title = 'Connected to live Render backend: ' + apiBase();
+  }
+}
+
+async function syncLiveBackend() {
+  updateLiveBadge(false, 'Syncing Live...');
+  const [overview, stocksRes, iposRes, mfRes, newsRes] = await Promise.all([
+    fetchJson('/api/overview', 20000),
+    fetchJson('/api/stocks?limit=2500', 25000),
+    fetchJson('/api/ipos', 18000),
+    fetchJson('/api/mutual-funds', 18000),
+    fetchJson('/api/news', 18000)
+  ]);
+
+  let synced = false;
+  if (overview && Array.isArray(overview.indices) && overview.indices.length) {
+    RAW_DATA.indices = overview.indices;
+    if (overview.total_nse_universe) state.totalUniverse = Number(overview.total_nse_universe);
+    synced = true;
+  }
+
+  const rawStocks = Array.isArray(stocksRes) ? stocksRes : (stocksRes?.stocks || stocksRes?.items || []);
+  if (rawStocks.length > 0) {
+    const existingMap = new Map(RAW_DATA.stocks.map(x => [x.sym, x]));
+    rawStocks.forEach(rs => {
+      const ns = normalizeLiveStock(rs);
+      if (!ns.sym) return;
+      existingMap.set(ns.sym, { ...(existingMap.get(ns.sym) || {}), ...ns });
+      if (!RAW_DATA.recs[ns.sym]) {
+        RAW_DATA.recs[ns.sym] = {
+          score: 58,
+          cls: ns.chg >= 0 ? 'Positive setup' : 'Neutral',
+          risk: 'Moderate',
+          fs: { fundamental: 60, technical: 58, valuation: 55, momentum: Math.max(20, Math.min(90, 55 + ns.chg * 4)), growth: 58, sentiment: 60, market_sector: 60 },
+          tl: { target_1: ns.p * 1.06, target_2: ns.p * 1.12, stop_loss_reference: ns.p * 0.94 },
+          bull: 'Live NSE equity loaded. Click Open or Forecast to inspect full analytics.',
+          bear: 'Monitor volatility and liquidity for smaller-cap NSE stocks.'
+        };
+      }
+      if (!RAW_DATA.tech[ns.sym]) {
+        RAW_DATA.tech[ns.sym] = {
+          sc: 55, tr: ns.chg >= 0 ? 'Bullish' : 'Neutral', gc: false,
+          ind: { rsi_14: 52, macd: 0, macd_hist: 0, adx_14: 20, supertrend_dir: ns.chg >= 0 ? 'Bullish' : 'Bearish' },
+          ser: [['Now', ns.p, ns.p, ns.p, ns.p, ns.vol, ns.p, ns.p, 52]]
+        };
+      }
+      if (!RAW_DATA.fund[ns.sym]) {
+        RAW_DATA.fund[ns.sym] = { dcf: ns.f.intrinsic_value_dcf || ns.p * 1.05, spe: 22, sroe: 14 };
+      }
+    });
+    RAW_DATA.stocks = Array.from(existingMap.values());
+    state.totalUniverse = Math.max(state.totalUniverse, RAW_DATA.stocks.length);
+    synced = true;
+  }
+
+  const rawIpos = Array.isArray(iposRes) ? iposRes : (iposRes?.ipos || iposRes?.items || []);
+  if (rawIpos.length > 0) { RAW_DATA.ipos = rawIpos; synced = true; }
+
+  const rawMf = Array.isArray(mfRes) ? mfRes : (mfRes?.mutual_funds || mfRes?.schemes || mfRes?.items || []);
+  if (rawMf.length > 0) { RAW_DATA.mutual_funds = rawMf; synced = true; }
+
+  const rawNews = Array.isArray(newsRes) ? newsRes : (newsRes?.news || newsRes?.items || []);
+  if (rawNews.length > 0) { RAW_DATA.news = rawNews; synced = true; }
+
+  if (synced) {
+    // Pause synthetic jitter once real live data loads
+    state.liveSim = false;
+    if (pulseTimer) clearInterval(pulseTimer);
+    updateLiveBadge(true, 'Live Render API');
+    renderNav();
+    renderTicker();
+    renderMain();
+    showToast(`Synced ${state.totalUniverse.toLocaleString('en-IN')} live NSE stocks from Render API`);
+  } else {
+    updateLiveBadge(false, 'Snapshot + Sim');
+  }
+}
+
 // ============ BOOT ============
 document.documentElement.classList.toggle('dark', state.dark);
 renderNav();
 renderTicker();
 renderMain();
 startPulse();
+syncLiveBackend();
 </script>
 </body>
 </html>
