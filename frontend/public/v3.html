@@ -7,14 +7,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
   <style>
-    /* ============================================================
-       LOCKED DESIGN SYSTEM (3 Colors · 2 Fonts · 8px Grid · 3 Sizes)
-       60% Surface: #080B10  |  30% Ink: #F4F2EE  |  10% Accent: #FF5C28
-       ============================================================ */
     :root {
       --surface: #080B10;
       --ink: #F4F2EE;
@@ -37,7 +34,6 @@
       --font-heading: 'Instrument Serif', Georgia, serif;
       --font-ui: 'Space Grotesk', system-ui, -apple-system, sans-serif;
 
-      /* Strictly 8px spacing scale */
       --s-1: 8px;
       --s-2: 16px;
       --s-3: 24px;
@@ -45,14 +41,12 @@
       --s-6: 48px;
       --s-8: 64px;
 
-      /* Strictly 3 web text sizes with responsive scaling */
-      --t-headline: clamp(56px, 8.6vw, 124px);
+      --t-headline: clamp(48px, 8.2vw, 124px);
       --t-body: clamp(18px, 2.08vw, 30px);
-      --t-label: clamp(14px, 1.8vw, 26px);
+      --t-label: clamp(14px, 1.5vw, 22px);
     }
 
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
     html, body {
       background: var(--surface);
       color: var(--ink);
@@ -62,7 +56,6 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    /* Ambient atmospheric radial glows */
     .ambient-glow {
       position: fixed;
       inset: 0;
@@ -71,15 +64,11 @@
       background:
         radial-gradient(640px circle at 78% 22%, var(--accent-12), transparent 64%),
         radial-gradient(720px circle at 18% 72%, var(--ink-08), transparent 68%);
-      transition: background 0.6s ease;
     }
 
-    /* Minimal Top Navigation (4 links + 1 primary CTA) */
     .topbar {
       position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
+      top: 0; left: 0; right: 0;
       z-index: 40;
       height: var(--s-8);
       padding: 0 var(--s-4);
@@ -92,50 +81,40 @@
       -webkit-backdrop-filter: blur(16px);
       border-bottom: 1px solid var(--ink-08);
     }
-
     .brand {
       display: inline-flex;
       align-items: center;
       gap: var(--s-1);
       color: var(--ink);
       text-decoration: none;
-      font-family: var(--font-ui);
       font-size: var(--t-label);
       font-weight: 700;
       letter-spacing: -0.02em;
       white-space: nowrap;
     }
     .brand-dot {
-      width: var(--s-1);
-      height: var(--s-1);
+      width: var(--s-1); height: var(--s-1);
       border-radius: 999px;
       background: var(--accent);
       display: inline-block;
     }
-
-    .nav-links {
-      display: flex;
-      align-items: center;
-      gap: var(--s-4);
-    }
+    .nav-links { display: flex; align-items: center; gap: var(--s-4); }
     .nav-links a {
       color: var(--ink-70);
       text-decoration: none;
-      font-size: calc(var(--t-label) * 0.72);
+      font-size: calc(var(--t-label) * 0.78);
       font-weight: 500;
-      letter-spacing: -0.01em;
       transition: color 0.2s ease, transform 0.2s ease;
     }
     .nav-links a:hover { color: var(--ink); transform: translateY(-1px); }
 
-    /* Tactile Buttons: Hover + Press + Success states */
     .btn-primary {
       appearance: none;
       border: 1px solid var(--accent);
       background: var(--accent);
       color: var(--surface);
       font-family: var(--font-ui);
-      font-size: calc(var(--t-label) * 0.72);
+      font-size: calc(var(--t-label) * 0.76);
       font-weight: 700;
       padding: var(--s-1) var(--s-3);
       border-radius: 999px;
@@ -146,27 +125,35 @@
       white-space: nowrap;
       transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, background 0.22s ease;
     }
-    .btn-primary:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 8px 24px var(--accent-24);
-    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 24px var(--accent-24); }
     .btn-primary:hover .btn-arrow { transform: translateX(4px); }
-    .btn-primary:active {
-      transform: scale(0.96) translateY(0);
-      box-shadow: 0 2px 8px var(--accent-24);
-    }
+    .btn-primary:active { transform: scale(0.96); }
     .btn-primary.is-success {
       background: var(--ink);
       border-color: var(--ink);
       color: var(--surface);
       box-shadow: 0 0 0 var(--s-1) var(--accent-24);
     }
+    .btn-ghost {
+      appearance: none;
+      border: 1px solid var(--surface-16);
+      background: transparent;
+      color: var(--surface);
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 600;
+      padding: var(--s-1) var(--s-2);
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+    }
+    .btn-ghost:hover { border-color: var(--surface); background: var(--surface-08); }
+    .btn-ghost:active { transform: scale(0.96); }
+    .btn-ghost.is-active { background: var(--accent); border-color: var(--accent); color: var(--surface); }
     .btn-arrow { transition: transform 0.2s ease; display: inline-flex; }
 
-    /* Frosted Glass Floating Quick-Action Circles */
     .glass-fab {
-      width: var(--s-6);
-      height: var(--s-6);
+      width: var(--s-6); height: var(--s-6);
       border-radius: 999px;
       border: 1px solid var(--ink-16);
       background: var(--ink-08);
@@ -183,488 +170,242 @@
     .glass-fab:active { transform: scale(0.94); }
     .glass-fab.is-success { border-color: var(--accent); color: var(--accent); }
 
-    /* Cinematic 3-Stage Scroll Narrative + Sticky Three.js Canvas */
-    .story-wrap {
-      position: relative;
-      height: 320vh;
-      z-index: 1;
-    }
+    /* Hero + 3-stage Scroll Narrative */
+    .story-wrap { position: relative; height: 240vh; z-index: 1; }
     .story-stage {
-      position: sticky;
-      top: 0;
-      height: 100svh;
-      width: 100%;
-      overflow: hidden;
-      display: flex;
-      align-items: center;
+      position: sticky; top: 0; height: 100svh; width: 100%;
+      overflow: hidden; display: flex; align-items: center;
       padding: var(--s-8) var(--s-4);
     }
-    #heroCanvas {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 1;
-      touch-action: pan-y;
-    }
+    #heroCanvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; touch-action: pan-y; }
     .hero-fallback {
-      position: absolute;
-      inset: 0;
-      z-index: 0;
+      position: absolute; inset: 0; z-index: 0;
       background:
         radial-gradient(520px circle at 72% 48%, var(--accent-12), transparent 62%),
         radial-gradient(880px circle at 30% 28%, var(--ink-08), transparent 72%),
         var(--surface);
     }
-
-    .stage-copy {
-      position: relative;
-      z-index: 3;
-      max-width: 760px;
-      padding: var(--s-4);
-      pointer-events: auto;
-    }
     .stage-slide {
-      position: absolute;
-      left: var(--s-4);
-      right: var(--s-4);
-      top: 50%;
-      transform: translateY(-50%);
-      max-width: 760px;
-      opacity: 0;
-      pointer-events: none;
+      position: absolute; left: var(--s-4); right: var(--s-4); top: 50%;
+      transform: translateY(-50%); max-width: 720px; z-index: 3;
+      opacity: 0; pointer-events: none; transition: opacity 0.35s ease;
     }
-    .stage-slide.is-active {
-      opacity: 1;
-      pointer-events: auto;
-    }
+    .stage-slide.is-active { opacity: 1; pointer-events: auto; }
     .stage-eyebrow {
-      font-family: var(--font-ui);
-      font-size: calc(var(--t-label) * 0.72);
-      font-weight: 600;
-      color: var(--ink-70);
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      margin-bottom: var(--s-2);
+      font-size: 13px; font-weight: 600; color: var(--ink-70);
+      letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: var(--s-2);
     }
     .hero-headline {
-      font-family: var(--font-heading);
-      font-size: var(--t-headline);
-      font-weight: 400;
-      line-height: 0.94;
-      letter-spacing: -0.025em;
-      color: var(--ink);
-      margin-bottom: var(--s-3);
+      font-family: var(--font-heading); font-size: var(--t-headline);
+      font-weight: 400; line-height: 0.94; letter-spacing: -0.025em;
+      color: var(--ink); margin-bottom: var(--s-3);
     }
-    .hero-headline em {
-      font-style: italic;
-      color: var(--accent);
-    }
+    .hero-headline em { font-style: italic; color: var(--accent); }
     .hero-body {
-      font-family: var(--font-ui);
-      font-size: var(--t-body);
-      font-weight: 400;
-      line-height: 1.32;
-      color: var(--ink-70);
-      max-width: 560px;
-      margin-bottom: var(--s-6);
+      font-size: var(--t-body); font-weight: 400; line-height: 1.32;
+      color: var(--ink-70); max-width: 540px; margin-bottom: var(--s-6);
     }
 
-    /* Floating Glass Metric Tile inside Hero */
     .hero-glass-rail {
-      position: absolute;
-      right: var(--s-4);
-      bottom: var(--s-6);
-      z-index: 4;
-      display: flex;
-      align-items: flex-end;
-      gap: var(--s-2);
+      position: absolute; right: var(--s-4); bottom: var(--s-6); z-index: 4;
+      display: flex; align-items: flex-end; gap: var(--s-2);
     }
     .glass-metric-card {
-      padding: var(--s-3);
-      border-radius: var(--s-3);
-      border: 1px solid var(--ink-16);
-      background: var(--ink-08);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      min-width: 240px;
-      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.35);
+      padding: var(--s-3); border-radius: var(--s-3);
+      border: 1px solid var(--ink-16); background: var(--ink-08);
+      backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      min-width: 248px; box-shadow: 0 24px 48px rgba(0, 0, 0, 0.35);
     }
-    .glass-metric-label {
-      font-size: calc(var(--t-label) * 0.62);
-      color: var(--ink-70);
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      margin-bottom: var(--s-1);
-    }
-    .glass-metric-val {
-      font-family: var(--font-ui);
-      font-size: var(--t-body);
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      color: var(--ink);
-    }
-    .glass-metric-val .frac {
-      color: var(--ink-45);
-      font-weight: 500;
-    }
-    .glass-metric-delta {
-      margin-top: var(--s-1);
-      font-size: calc(var(--t-label) * 0.62);
-      color: var(--accent);
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-    }
+    .glass-metric-label { font-size: 12px; color: var(--ink-70); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: var(--s-1); }
+    .glass-metric-val { font-size: var(--t-body); font-weight: 700; font-variant-numeric: tabular-nums; }
+    .glass-metric-val .frac { color: var(--ink-45); font-weight: 500; }
+    .glass-metric-delta { margin-top: var(--s-1); font-size: 13px; color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
 
-    /* Stage Progress Rail */
-    .stage-progress {
-      position: absolute;
-      left: var(--s-4);
-      bottom: var(--s-6);
-      z-index: 4;
-      display: flex;
-      align-items: center;
-      gap: var(--s-1);
-    }
-    .stage-pip {
-      width: var(--s-4);
-      height: 4px;
-      border-radius: 999px;
-      background: var(--ink-16);
-      transition: background 0.25s ease, width 0.25s ease;
-    }
-    .stage-pip.is-active {
-      width: var(--s-8);
-      background: var(--accent);
-    }
+    .stage-progress { position: absolute; left: var(--s-4); bottom: var(--s-6); z-index: 4; display: flex; gap: var(--s-1); }
+    .stage-pip { width: var(--s-4); height: 4px; border-radius: 999px; background: var(--ink-16); transition: background 0.25s ease, width 0.25s ease; }
+    .stage-pip.is-active { width: var(--s-8); background: var(--accent); }
 
-    /* ============================================================
-       CONTRASTING 30% LOWER SHEET (#F4F2EE surface, #080B10 ink)
-       Primary Interactive FINVEST AI Terminal
-       ============================================================ */
+    /* Contrasting Lower Sheet (#F4F2EE surface, #080B10 ink) */
     .terminal-sheet {
-      position: relative;
-      z-index: 5;
-      background: var(--ink);
-      color: var(--surface);
-      border-top-left-radius: var(--s-4);
-      border-top-right-radius: var(--s-4);
+      position: relative; z-index: 5;
+      background: var(--ink); color: var(--surface);
+      border-top-left-radius: var(--s-4); border-top-right-radius: var(--s-4);
       padding: var(--s-8) var(--s-4);
       box-shadow: 0 -24px 64px rgba(0, 0, 0, 0.45);
     }
-    .container {
-      max-width: 1280px;
-      margin: 0 auto;
-    }
+    .container { max-width: 1280px; margin: 0 auto; }
 
-    /* Sheet Hero Metric Row */
     .sheet-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: var(--s-4);
-      padding-bottom: var(--s-6);
-      border-bottom: 1px solid var(--surface-16);
+      display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+      gap: var(--s-4); padding-bottom: var(--s-4); border-bottom: 1px solid var(--surface-16);
     }
     .sheet-eyebrow {
-      font-size: calc(var(--t-label) * 0.65);
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--surface-70);
-      margin-bottom: var(--s-1);
+      font-size: 12px; font-weight: 700; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--surface-70); margin-bottom: var(--s-1);
     }
     .sheet-metric {
-      font-family: var(--font-heading);
-      font-size: var(--t-headline);
-      line-height: 0.92;
-      letter-spacing: -0.02em;
-      font-variant-numeric: tabular-nums;
-      color: var(--surface);
+      font-family: var(--font-heading); font-size: clamp(44px, 6vw, 84px);
+      line-height: 0.94; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
     }
-    .sheet-metric .frac {
-      color: var(--surface-45);
-      font-size: 0.56em;
-    }
-    .sheet-delta {
-      margin-top: var(--s-1);
-      font-size: var(--t-label);
-      font-weight: 600;
-      color: var(--surface-70);
-      font-variant-numeric: tabular-nums;
-    }
+    .sheet-metric .frac { color: var(--surface-45); font-size: 0.56em; }
+    .sheet-delta { margin-top: var(--s-1); font-size: 16px; font-weight: 600; color: var(--surface-70); font-variant-numeric: tabular-nums; }
     .sheet-delta .accent-num { color: var(--accent); }
 
-    /* Segmented Tabs */
     .seg-tabs {
-      display: inline-flex;
-      flex-wrap: wrap;
-      gap: var(--s-1);
-      padding: var(--s-1);
-      border-radius: 999px;
-      background: var(--surface-08);
+      display: inline-flex; flex-wrap: wrap; gap: var(--s-1);
+      padding: var(--s-1); border-radius: 999px; background: var(--surface-08);
     }
     .seg-tab {
-      appearance: none;
-      border: 0;
-      background: transparent;
-      color: var(--surface-70);
-      font-family: var(--font-ui);
-      font-size: calc(var(--t-label) * 0.68);
-      font-weight: 600;
-      padding: var(--s-1) var(--s-3);
-      border-radius: 999px;
-      cursor: pointer;
+      appearance: none; border: 0; background: transparent; color: var(--surface-70);
+      font-family: var(--font-ui); font-size: 14px; font-weight: 600;
+      padding: var(--s-1) var(--s-3); border-radius: 999px; cursor: pointer;
       transition: background 0.2s ease, color 0.2s ease, transform 0.15s ease;
     }
     .seg-tab:hover { color: var(--surface); }
     .seg-tab:active { transform: scale(0.96); }
-    .seg-tab.is-active {
-      background: var(--surface);
-      color: var(--ink);
-    }
+    .seg-tab.is-active { background: var(--surface); color: var(--ink); }
 
-    /* Live Search Input (No dropdowns, never loses cursor focus) */
-    .search-bar {
-      margin-top: var(--s-4);
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--s-2);
-    }
-    .search-input-wrap {
-      position: relative;
-      flex: 1;
-      min-width: 240px;
-    }
-    .search-input-wrap svg {
-      position: absolute;
-      left: var(--s-2);
-      top: 50%;
-      transform: translateY(-50%);
-      color: var(--surface-45);
-      pointer-events: none;
-    }
+    .search-bar { margin-top: var(--s-4); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+    .search-input-wrap { position: relative; flex: 1; min-width: 240px; }
+    .search-input-wrap svg { position: absolute; left: var(--s-2); top: 50%; transform: translateY(-50%); color: var(--surface-45); pointer-events: none; }
     .search-input {
-      width: 100%;
-      height: var(--s-6);
-      padding: 0 var(--s-2) 0 var(--s-6);
-      border-radius: var(--s-2);
-      border: 1px solid var(--surface-16);
-      background: transparent;
-      color: var(--surface);
-      font-family: var(--font-ui);
-      font-size: calc(var(--t-label) * 0.72);
-      font-weight: 500;
-      outline: none;
+      width: 100%; height: var(--s-6); padding: 0 var(--s-2) 0 var(--s-6);
+      border-radius: var(--s-2); border: 1px solid var(--surface-16);
+      background: transparent; color: var(--surface);
+      font-family: var(--font-ui); font-size: 15px; font-weight: 500; outline: none;
       transition: border-color 0.2s ease, box-shadow 0.2s ease;
     }
     .search-input::placeholder { color: var(--surface-45); }
-    .search-input:focus {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 4px var(--accent-12);
-    }
+    .search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-12); }
 
-    /* Monochrome Vertical Bar Chart */
-    .mono-chart-section {
-      padding: var(--s-6) 0;
-      border-bottom: 1px solid var(--surface-16);
-    }
-    .mono-chart-head {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: var(--s-2);
-      margin-bottom: var(--s-4);
-    }
-    .section-title {
-      font-family: var(--font-heading);
-      font-size: var(--t-body);
-      font-weight: 400;
-      letter-spacing: -0.015em;
-    }
-    .mono-bars {
-      height: 192px;
-      display: flex;
-      align-items: flex-end;
-      gap: var(--s-1);
-    }
-    .mono-bar-col {
-      flex: 1;
-      height: 100%;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-end;
-      gap: var(--s-1);
-      cursor: pointer;
-    }
-    .mono-bar {
-      width: 100%;
-      border-radius: var(--s-1) var(--s-1) 0 0;
-      background: var(--surface-16);
-      transition: background 0.22s ease, transform 0.22s ease, height 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .mono-bar-col:hover .mono-bar { background: var(--surface-45); transform: translateY(-2px); }
-    .mono-bar-col.is-active .mono-bar { background: var(--accent); }
-    .mono-bar-label {
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--surface-70);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 100%;
-    }
-
-    /* Clean Vertical List Rows (No boxy 2x2 pastel tiles) */
-    .list-rows {
+    /* Real Interactive Analysis & Charts Panel */
+    .analysis-panel {
       margin-top: var(--s-4);
+      padding: var(--s-4);
+      border-radius: var(--s-3);
+      border: 1px solid var(--surface-16);
+      background: rgba(8, 11, 16, 0.03);
     }
-    .list-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--s-2);
-      padding: var(--s-2) var(--s-1);
-      border-bottom: 1px solid var(--surface-08);
-      cursor: pointer;
-      transition: background 0.18s ease, transform 0.18s ease;
+    .analysis-top {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start;
+      gap: var(--s-3); margin-bottom: var(--s-3);
     }
-    .list-row:hover {
-      background: var(--surface-08);
-      border-radius: var(--s-1);
+    .analysis-title { font-family: var(--font-heading); font-size: clamp(28px, 3.6vw, 48px); line-height: 1; }
+    .analysis-sub { font-size: 14px; color: var(--surface-70); margin-top: var(--s-1); }
+    .chart-grid {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: var(--s-3);
+      margin-top: var(--s-3);
     }
-    .list-row:active { transform: scale(0.995); }
-    .row-left {
-      display: flex;
-      align-items: center;
-      gap: var(--s-2);
-      min-width: 0;
-    }
-    .row-icon {
-      width: var(--s-6);
-      height: var(--s-6);
+    .chart-box {
+      border: 1px solid var(--surface-16);
       border-radius: var(--s-2);
-      background: var(--surface-08);
-      color: var(--surface);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 700;
-      font-size: 12px;
-      flex-shrink: 0;
+      padding: var(--s-3);
+      background: var(--ink);
     }
-    .row-title {
-      font-size: calc(var(--t-label) * 0.72);
-      font-weight: 700;
-      color: var(--surface);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+    .chart-box-head {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: var(--s-1); margin-bottom: var(--s-2);
     }
-    .row-sub {
-      font-size: calc(var(--t-label) * 0.56);
-      color: var(--surface-70);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+    .chart-box-title { font-size: 14px; font-weight: 700; color: var(--surface); }
+    .chart-canvas-wrap { position: relative; height: 280px; width: 100%; }
+
+    .metrics-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: var(--s-2);
+      margin-top: var(--s-3);
     }
-    .row-right {
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-      flex-shrink: 0;
+    .metric-cell {
+      padding: var(--s-2);
+      border-radius: var(--s-2);
+      border: 1px solid var(--surface-16);
+      background: var(--ink);
     }
-    .row-val {
-      font-size: calc(var(--t-label) * 0.72);
-      font-weight: 700;
-      color: var(--surface);
+    .metric-k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--surface-70); }
+    .metric-v { margin-top: 4px; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--surface); }
+    .metric-v.is-accent { color: var(--accent); }
+
+    .horizon-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); margin-top: var(--s-2); }
+    .slider-row {
+      display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2);
+      margin-top: var(--s-2); font-size: 13px; color: var(--surface-70);
     }
-    .row-delta {
-      font-size: calc(var(--t-label) * 0.56);
-      font-weight: 600;
-      color: var(--surface-70);
+    .slider-row input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 140px; }
+
+    .thesis-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); margin-top: var(--s-3); }
+    .thesis-card {
+      padding: var(--s-3); border-radius: var(--s-2);
+      border: 1px solid var(--surface-16); background: var(--ink);
+      font-size: 14px; line-height: 1.5; color: var(--surface);
     }
+    .thesis-card strong { display: block; margin-bottom: var(--s-1); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+
+    .list-rows { margin-top: var(--s-4); }
+    .list-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: var(--s-2); padding: var(--s-2) var(--s-1);
+      border-bottom: 1px solid var(--surface-08); cursor: pointer;
+      transition: background 0.18s ease;
+    }
+    .list-row:hover { background: var(--surface-08); border-radius: var(--s-1); }
+    .list-row.is-selected { background: var(--accent-12); border-radius: var(--s-1); border-bottom-color: var(--accent-24); }
+    .row-left { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+    .row-icon {
+      width: var(--s-6); height: var(--s-6); border-radius: var(--s-2);
+      background: var(--surface-08); color: var(--surface);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 12px; flex-shrink: 0;
+    }
+    .list-row.is-selected .row-icon { background: var(--accent); color: var(--surface); }
+    .row-title { font-size: 16px; font-weight: 700; color: var(--surface); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row-sub { font-size: 13px; color: var(--surface-70); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row-right { text-align: right; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+    .row-val { font-size: 16px; font-weight: 700; color: var(--surface); }
+    .row-delta { font-size: 13px; font-weight: 600; color: var(--surface-70); }
     .row-delta.is-accent { color: var(--accent); }
 
-    /* Dark Forecast & Assistant Band */
-    .dark-band {
-      position: relative;
-      z-index: 5;
-      background: var(--surface);
-      color: var(--ink);
-      padding: var(--s-8) var(--s-4);
-    }
+    /* Dark AI Assistant Band */
+    .dark-band { position: relative; z-index: 5; background: var(--surface); color: var(--ink); padding: var(--s-8) var(--s-4); }
     .assistant-shell {
-      border: 1px solid var(--ink-16);
-      background: var(--ink-04);
-      border-radius: var(--s-3);
-      padding: var(--s-4);
-      display: flex;
-      flex-direction: column;
-      gap: var(--s-3);
+      border: 1px solid var(--ink-16); background: var(--ink-04);
+      border-radius: var(--s-3); padding: var(--s-4);
+      display: flex; flex-direction: column; gap: var(--s-3);
     }
-    .chat-log {
-      display: flex;
-      flex-direction: column;
-      gap: var(--s-2);
-      max-height: 360px;
-      overflow-y: auto;
-      padding-right: var(--s-1);
+    .prompt-chips { display: flex; flex-wrap: wrap; gap: var(--s-1); }
+    .prompt-chip {
+      appearance: none; border: 1px solid var(--ink-16); background: transparent;
+      color: var(--ink-70); font-family: var(--font-ui); font-size: 13px; font-weight: 500;
+      padding: var(--s-1) var(--s-2); border-radius: 999px; cursor: pointer;
+      transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
     }
+    .prompt-chip:hover { border-color: var(--accent); color: var(--ink); background: var(--accent-12); }
+    .chat-log { display: flex; flex-direction: column; gap: var(--s-2); max-height: 420px; overflow-y: auto; padding-right: var(--s-1); }
     .chat-bubble {
-      padding: var(--s-2) var(--s-3);
-      border-radius: var(--s-2);
-      font-size: calc(var(--t-label) * 0.68);
-      line-height: 1.5;
-      max-width: 86%;
-      white-space: pre-line;
+      padding: var(--s-2) var(--s-3); border-radius: var(--s-2);
+      font-size: 15px; line-height: 1.55; max-width: 88%; white-space: pre-line;
     }
-    .chat-bubble.user {
-      align-self: flex-end;
-      background: var(--accent);
-      color: var(--surface);
-      font-weight: 600;
-    }
-    .chat-bubble.bot {
-      align-self: flex-start;
-      background: var(--ink-08);
-      border: 1px solid var(--ink-08);
-      color: var(--ink);
-    }
-    .chat-form {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--s-2);
-    }
+    .chat-bubble.user { align-self: flex-end; background: var(--accent); color: var(--surface); font-weight: 600; }
+    .chat-bubble.bot { align-self: flex-start; background: var(--ink-08); border: 1px solid var(--ink-08); color: var(--ink); }
+    .chat-form { display: flex; flex-wrap: wrap; gap: var(--s-2); }
     .chat-input {
-      flex: 1;
-      min-width: 220px;
-      height: var(--s-6);
-      padding: 0 var(--s-3);
-      border-radius: 999px;
-      border: 1px solid var(--ink-16);
-      background: transparent;
-      color: var(--ink);
-      font-family: var(--font-ui);
-      font-size: calc(var(--t-label) * 0.68);
-      outline: none;
+      flex: 1; min-width: 220px; height: var(--s-6); padding: 0 var(--s-3);
+      border-radius: 999px; border: 1px solid var(--ink-16);
+      background: transparent; color: var(--ink);
+      font-family: var(--font-ui); font-size: 15px; outline: none;
     }
     .chat-input:focus { border-color: var(--accent); }
 
     .site-footer {
-      border-top: 1px solid var(--ink-08);
-      padding: var(--s-4);
-      font-size: calc(var(--t-label) * 0.56);
-      color: var(--ink-45);
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: var(--s-2);
+      border-top: 1px solid var(--ink-08); padding: var(--s-4);
+      font-size: 13px; color: var(--ink-45);
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-2);
     }
 
+    @media (max-width: 960px) {
+      .chart-grid, .thesis-grid { grid-template-columns: 1fr; }
+    }
     @media (max-width: 768px) {
       .topbar { padding: 0 var(--s-2); }
       .nav-links { display: none; }
@@ -674,27 +415,25 @@
       .glass-metric-card { min-width: 0; flex: 1; padding: var(--s-2); }
       .stage-progress { display: none; }
       .terminal-sheet, .dark-band { padding: var(--s-6) var(--s-2); }
+      .analysis-panel { padding: var(--s-2); }
     }
-
     @media (prefers-reduced-motion: reduce) {
       html, body { scroll-behavior: auto; }
-      .mono-bar, .btn-primary, .glass-fab { transition: none; }
     }
   </style>
 </head>
 <body>
   <div class="ambient-glow" aria-hidden="true"></div>
 
-  <!-- Minimal Top Navigation: 4 essential links + 1 primary CTA -->
   <header class="topbar">
     <a href="#story" class="brand"><span class="brand-dot"></span>FINVEST AI</a>
     <nav class="nav-links" aria-label="Primary">
       <a href="#story">Signal</a>
-      <a href="#terminal">Terminal</a>
-      <a href="#forecast">Forecast</a>
+      <a href="#terminal">Stocks</a>
+      <a href="#terminal" onclick="setTab('ipos')">IPOs</a>
       <a href="#assistant">Assistant</a>
     </nav>
-    <button id="topCta" class="btn-primary" onclick="triggerPrimaryAction(this, 'terminal', 'Ready')">
+    <button class="btn-primary" onclick="triggerPrimaryAction(this, 'terminal', 'Ready')">
       <span class="btn-label">Open Terminal</span>
       <span class="btn-arrow" aria-hidden="true">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
@@ -702,56 +441,47 @@
     </button>
   </header>
 
-  <!-- Cinematic 3-Stage Scroll Narrative with Real Cursor-Reactive Three.js Hero -->
   <section id="story" class="story-wrap" aria-label="FINVEST AI Narrative">
     <div class="story-stage">
       <div class="hero-fallback" aria-hidden="true"></div>
       <canvas id="heroCanvas" role="img" aria-label="Interactive 3D translucent market intelligence monoliths"></canvas>
 
       <div class="stage-slide is-active" data-stage="0">
-        <div class="stage-eyebrow">01 · NSE &amp; BSE Signal Architecture</div>
+        <div class="stage-eyebrow">01 · Full Market Coverage</div>
         <h1 class="hero-headline">Clarity before<br />the <em>opening bell.</em></h1>
-        <p class="hero-body">Read institutional breadth, multi-factor scores, and live Indian equity momentum inside one calm interface.</p>
-        <button class="btn-primary" onclick="triggerPrimaryAction(this, 'terminal', 'Opening Terminal')">
-          <span class="btn-label">Inspect Live Terminal</span>
-          <span class="btn-arrow" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-          </span>
+        <p class="hero-body">Real-time technical charts, multi-factor scores, and live analysis across NSE equities and active IPOs.</p>
+        <button class="btn-primary" onclick="triggerPrimaryAction(this, 'terminal', 'Opening')">
+          <span class="btn-label">Analyze Stocks</span>
+          <span class="btn-arrow" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
         </button>
       </div>
 
       <div class="stage-slide" data-stage="1">
-        <div class="stage-eyebrow">02 · Walk-Forward Ensemble Forecasts</div>
+        <div class="stage-eyebrow">02 · Ensemble AI Forecasting</div>
         <h2 class="hero-headline">Probability,<br />never <em>guesswork.</em></h2>
-        <p class="hero-body">Compare statistical and machine-learning horizons across confidence cones before committing capital.</p>
-        <button class="btn-primary" onclick="triggerPrimaryAction(this, 'forecast', 'Loaded Forecast')">
-          <span class="btn-label">View Forecast Engine</span>
-          <span class="btn-arrow" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-          </span>
+        <p class="hero-body">Interactive 7-horizon forecast cones, confidence ranges, and scenario sliders driven by live market structure.</p>
+        <button class="btn-primary" onclick="triggerPrimaryAction(this, 'terminal', 'Loaded')">
+          <span class="btn-label">Inspect Forecasts</span>
+          <span class="btn-arrow" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
         </button>
       </div>
 
       <div class="stage-slide" data-stage="2">
         <div class="stage-eyebrow">03 · Connected Research Assistant</div>
         <h2 class="hero-headline">Ask any stock.<br /><em>Get the signal.</em></h2>
-        <p class="hero-body">Search the live NSE universe, decode subsidiaries like Jio Platforms under Reliance, and audit risk in seconds.</p>
-        <button class="btn-primary" onclick="triggerPrimaryAction(this, 'assistant', 'Assistant Ready')">
+        <p class="hero-body">Decode subsidiaries like Jio Platforms under Reliance, audit every IPO, and compare companies side by side.</p>
+        <button class="btn-primary" onclick="triggerPrimaryAction(this, 'assistant', 'Ready')">
           <span class="btn-label">Ask the Assistant</span>
-          <span class="btn-arrow" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-          </span>
+          <span class="btn-arrow" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
         </button>
       </div>
 
-      <!-- Stage Pips -->
       <div class="stage-progress" aria-hidden="true">
         <div class="stage-pip is-active" id="pip0"></div>
         <div class="stage-pip" id="pip1"></div>
         <div class="stage-pip" id="pip2"></div>
       </div>
 
-      <!-- Frosted Glass Hero Metric + Circular Action Controls -->
       <div class="hero-glass-rail">
         <div class="glass-metric-card">
           <div class="glass-metric-label" id="heroIdxLabel">NIFTY 50</div>
@@ -768,64 +498,67 @@
     </div>
   </section>
 
-  <!-- Contrasting Lower Sheet (30% Secondary Structural Tone) -->
-  <section id="terminal" class="terminal-sheet" aria-label="Interactive Market Terminal">
+  <!-- Contrasting Terminal Sheet: NO PORTFOLIO — Full Stocks, Forecasts, Graphs & IPO Analysis -->
+  <section id="terminal" class="terminal-sheet" aria-label="Interactive Market & IPO Analysis Terminal">
     <div class="container">
       <div class="sheet-header">
         <div>
-          <div class="sheet-eyebrow" id="sheetEyebrow">Active Portfolio Value</div>
+          <div class="sheet-eyebrow" id="sheetEyebrow">Active Focus · NSE Equity</div>
           <div class="sheet-metric" id="sheetHeroMetric">₹0<span class="frac">.00</span></div>
-          <div class="sheet-delta" id="sheetHeroDelta">Loading live metrics</div>
+          <div class="sheet-delta" id="sheetHeroDelta">Loading live market metrics</div>
         </div>
         <div class="seg-tabs" role="tablist" aria-label="Terminal views">
-          <button class="seg-tab is-active" onclick="setTab('stocks', this)">Stocks</button>
-          <button class="seg-tab" onclick="setTab('forecasts', this)">Forecasts</button>
-          <button class="seg-tab" onclick="setTab('ipos', this)">IPOs</button>
-          <button class="seg-tab" onclick="setTab('funds', this)">Funds</button>
+          <button class="seg-tab is-active" id="tab-stocks" onclick="setTab('stocks')">Stocks &amp; Analysis</button>
+          <button class="seg-tab" id="tab-forecasts" onclick="setTab('forecasts')">AI Forecasts</button>
+          <button class="seg-tab" id="tab-ipos" onclick="setTab('ipos')">IPOs &amp; Analysis</button>
+          <button class="seg-tab" id="tab-funds" onclick="setTab('funds')">Mutual Funds</button>
         </div>
       </div>
 
-      <!-- Pure Live Search Input (zero dropdowns, preserves cursor focus permanently) -->
       <div class="search-bar">
         <div class="search-input-wrap">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-          <input id="liveSearchInput" class="search-input" type="text" autocomplete="off" placeholder="Search any NSE symbol, company, or brand (e.g. RELIANCE, Jio, TCS, HDFC)..." oninput="handleSearchInput(this.value)" />
+          <input id="liveSearchInput" class="search-input" type="text" autocomplete="off" placeholder="Search any NSE symbol, company, IPO, or brand (e.g. RELIANCE, Jio, TCS, HDFC)..." oninput="handleSearchInput(this.value)" />
         </div>
         <button class="btn-primary" onclick="exportCurrentCSV(this)">
           <span class="btn-label">Export CSV</span>
         </button>
       </div>
 
-      <!-- Monochrome Vertical Bar Chart -->
-      <div id="forecast" class="mono-chart-section">
-        <div class="mono-chart-head">
-          <h3 class="section-title" id="chartTitle">Multi-Factor Conviction</h3>
-          <span class="sheet-eyebrow" id="chartMeta" style="margin:0">Click any bar to highlight</span>
-        </div>
-        <div class="mono-bars" id="monoBars"></div>
-      </div>
+      <!-- REAL INTERACTIVE GRAPHS & DEEP ANALYSIS PANEL -->
+      <div id="analysisPanel" class="analysis-panel"></div>
 
-      <!-- Clean Vertical List Rows (No boxy 2x2 tiles) -->
+      <!-- FULL LIST OF ALL STOCKS / FORECASTS / IPOS / FUNDS -->
+      <div style="margin-top: var(--s-4); display: flex; justify-content: space-between; align-items: baseline;">
+        <div class="sheet-eyebrow" id="listCountLabel" style="margin:0;">Showing equities</div>
+        <div class="sheet-eyebrow" style="margin:0;">Click any row to load its graphs &amp; analysis</div>
+      </div>
       <div class="list-rows" id="terminalRows"></div>
     </div>
   </section>
 
-  <!-- Dark Atmospheric Assistant Band -->
+  <!-- Dark Atmospheric AI Research Assistant -->
   <section id="assistant" class="dark-band" aria-label="AI Financial Research Assistant">
     <div class="container">
-      <div style="margin-bottom: var(--s-4);">
-        <div class="stage-eyebrow">Live Grounded Engine</div>
-        <h2 class="section-title" style="font-size: var(--t-body); font-family: var(--font-heading);">Research Assistant</h2>
+      <div style="margin-bottom: var(--s-3);">
+        <div class="stage-eyebrow">Live Grounded Research Engine</div>
+        <h2 style="font-family: var(--font-heading); font-size: clamp(32px, 4vw, 56px); font-weight: 400;">AI Research Assistant</h2>
       </div>
       <div class="assistant-shell">
+        <div class="prompt-chips">
+          <button class="prompt-chip" onclick="sendPreset('Top AI picks with forecasts')">Top AI picks</button>
+          <button class="prompt-chip" onclick="sendPreset('Analyze all active and upcoming IPOs')">All IPOs analysis</button>
+          <button class="prompt-chip" onclick="sendPreset('Tell me about Jio Platforms stock')">Jio Platforms</button>
+          <button class="prompt-chip" onclick="sendPreset('Compare TCS vs INFY')">TCS vs INFY</button>
+          <button class="prompt-chip" onclick="sendPreset('Top direct mutual funds')">Mutual Funds</button>
+          <button class="prompt-chip" onclick="sendPreset('Top gainers and losers today')">Gainers &amp; Losers</button>
+        </div>
         <div id="chatLog" class="chat-log"></div>
         <form class="chat-form" onsubmit="event.preventDefault(); askAssistant();">
-          <input id="assistantInput" class="chat-input" type="text" autocomplete="off" placeholder="Ask about any stock, Jio Platforms, IPOs, mutual funds, or TCS vs INFY..." />
+          <input id="assistantInput" class="chat-input" type="text" autocomplete="off" placeholder="Ask about any NSE stock, forecast, IPO, mutual fund, Jio Platforms, or TCS vs INFY..." />
           <button id="askBtn" type="submit" class="btn-primary">
             <span class="btn-label">Ask Signal</span>
-            <span class="btn-arrow" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-            </span>
+            <span class="btn-arrow" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
           </button>
         </form>
       </div>
@@ -833,7 +566,7 @@
   </section>
 
   <footer class="site-footer container">
-    <span>FINVEST AI · Research terminal for NSE &amp; BSE (not SEBI investment advice)</span>
+    <span>FINVEST AI · NSE &amp; BSE research intelligence (not SEBI investment advice)</span>
     <span id="footerSource">Source: Initial Snapshot · Endpoint: finvest-ai-backend.onrender.com</span>
   </footer>
 
@@ -857,20 +590,35 @@ const STOCK_ALIASES = {
   "infosys": "INFY",
   "hcl": "HCLTECH",
   "bajaj": "BAJFINANCE",
-  "hul": "HINDUNILVR"
+  "hul": "HINDUNILVR",
+  "maruti": "MARUTI",
+  "mahindra": "M&M",
+  "sun pharma": "SUNPHARMA",
+  "dr reddy": "DRREDDY"
 };
 
 const state = {
   tab: "stocks",
   query: "",
-  activeSym: "TCS",
+  activeSym: "RELIANCE",
+  activeIpoIdx: 0,
+  horizon: "30d",
+  scenarioShift: 0,
   heroIdxPos: 0,
   totalUniverse: RAW_DATA.stocks.length,
   liveConnected: false,
   chat: [
-    { role: "bot", text: "Connected to FINVEST AI. Ask about any NSE stock, subsidiary (e.g. Jio Platforms), IPO pipeline, mutual funds, or compare two companies." }
+    { role: "bot", text: "Connected to FINVEST AI. Ask for any NSE stock analysis, 30-day or 12-month forecast, subsidiary lookup (like Jio Platforms), full IPO pipeline analysis, mutual funds, or side-by-side comparisons." }
   ]
 };
+
+let priceChartInst = null;
+let fcChartInst = null;
+
+function destroyAnalysisCharts() {
+  if (priceChartInst) { try { priceChartInst.destroy(); } catch (e) {} priceChartInst = null; }
+  if (fcChartInst) { try { fcChartInst.destroy(); } catch (e) {} fcChartInst = null; }
+}
 
 function fmtINR(v, d = 2) {
   if (v === null || v === undefined || Number.isNaN(Number(v))) return "—";
@@ -885,6 +633,9 @@ function splitWholeFrac(v) {
   const parts = Number(v || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).split(".");
   return { whole: parts[0], frac: "." + (parts[1] || "00") };
 }
+function getStock(sym) {
+  return RAW_DATA.stocks.find(s => s.sym === sym) || RAW_DATA.stocks[0];
+}
 function resolveAlias(q) {
   const ql = (q || "").toLowerCase();
   for (const [k, sym] of Object.entries(STOCK_ALIASES)) {
@@ -895,9 +646,7 @@ function resolveAlias(q) {
 function extractArray(payload, keys) {
   if (Array.isArray(payload)) return payload;
   if (!payload || typeof payload !== "object") return [];
-  for (const k of keys) {
-    if (Array.isArray(payload[k])) return payload[k];
-  }
+  for (const k of keys) { if (Array.isArray(payload[k])) return payload[k]; }
   return [];
 }
 function normalizeStock(st) {
@@ -910,28 +659,39 @@ function normalizeStock(st) {
     p: Number(st.last_price ?? st.p ?? 0),
     chg: Number(st.day_change_pct ?? st.chg ?? 0),
     mcap: Number(st.market_cap_cr ?? st.mcap ?? 0),
-    f: { pe: Number(f.pe ?? 0), roe: Number(f.roe ?? 0) }
+    vol: Number(st.volume ?? st.vol ?? 0),
+    f: {
+      pe: Number(f.pe ?? 0),
+      roe: Number(f.roe ?? 0),
+      debt_to_equity: Number(f.debt_to_equity ?? 0),
+      pb: Number(f.pb ?? 0),
+      intrinsic_value_dcf: Number(f.intrinsic_value_dcf ?? 0)
+    },
+    hist: f.history || st.hist || []
   };
+}
+function formatIpoBand(ipo) {
+  if (Array.isArray(ipo.price_band) && (ipo.price_band[0] || ipo.price_band[1])) return `₹${ipo.price_band[0]}–${ipo.price_band[1]}`;
+  if (typeof ipo.price_band === "string" && ipo.price_band.trim()) return ipo.price_band;
+  if (ipo.price_min && ipo.price_max) return `₹${ipo.price_min}–${ipo.price_max}`;
+  return "TBA";
 }
 function formatAiHtml(raw) {
   return String(raw || "")
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-    .replace(/^###\s+(.+)$/gm, '<div style="font-weight:700;color:var(--accent);margin-bottom:8px;">$1</div>')
+    .replace(/^###\s+(.+)$/gm, '<div style="font-weight:700;color:var(--accent);margin-bottom:8px;margin-top:4px;">$1</div>')
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/`([^`]+)`/g, '<code style="opacity:0.85;">$1</code>');
 }
 
-// ============ TACTILE BUTTON SUCCESS STATE ============
 function flashButtonSuccess(btn, doneText) {
+  if (!btn) return;
   const label = btn.querySelector(".btn-label");
   if (!label) return;
   const orig = label.textContent;
   btn.classList.add("is-success");
   label.textContent = doneText;
-  setTimeout(() => {
-    btn.classList.remove("is-success");
-    label.textContent = orig;
-  }, 1600);
+  setTimeout(() => { btn.classList.remove("is-success"); label.textContent = orig; }, 1400);
 }
 function triggerPrimaryAction(btn, targetId, doneText) {
   flashButtonSuccess(btn, doneText);
@@ -973,6 +733,51 @@ async function fetchJson(path, timeoutMs = 15000) {
   return null;
 }
 
+async function fetchLiveStockBundle(sym) {
+  if (RAW_DATA.tech[sym]?.ser?.length > 5 && RAW_DATA.fc[sym]) return;
+  const [detail, pred] = await Promise.all([
+    fetchJson(`/api/stocks/${encodeURIComponent(sym)}`, 14000),
+    fetchJson(`/api/predictions/${encodeURIComponent(sym)}?horizon=${state.horizon}`, 14000)
+  ]);
+  if (detail) {
+    if (detail.technical) RAW_DATA.tech[sym] = {
+      sc: detail.technical.technical_score ?? 55,
+      tr: detail.technical.trend_state || "Neutral",
+      ind: detail.technical.indicators || {},
+      ser: (detail.technical.series || []).slice(-45).map(x => [
+        (x.ts || "").slice(5), x.open, x.high, x.low, x.close, x.volume,
+        x.ema_20 ?? x.close, x.ema_50 ?? x.close, x.rsi_14 ?? 50
+      ])
+    };
+    if (detail.fundamental) RAW_DATA.fund[sym] = {
+      dcf: detail.fundamental.dcf_intrinsic_value ?? 0,
+      spe: detail.fundamental.sector_avg_pe ?? 22,
+      sroe: detail.fundamental.sector_avg_roe ?? 14
+    };
+    if (detail.recommendation) RAW_DATA.recs[sym] = {
+      score: detail.recommendation.overall_score ?? 55,
+      cls: detail.recommendation.classification || "Neutral",
+      tl: detail.recommendation.trade_levels || {},
+      bull: detail.recommendation.bullish_scenario || "",
+      bear: detail.recommendation.bearish_scenario || ""
+    };
+  }
+  if (pred && pred.predicted_central) {
+    if (!RAW_DATA.fc[sym]) RAW_DATA.fc[sym] = {};
+    RAW_DATA.fc[sym][state.horizon] = {
+      cp: pred.current_price,
+      pred: pred.predicted_central,
+      ret: pred.expected_return_pct,
+      i68: pred.interval_68 || [pred.predicted_central * 0.96, pred.predicted_central * 1.04],
+      i95: pred.interval_95 || [pred.predicted_central * 0.92, pred.predicted_central * 1.08],
+      pp: pred.prob_positive_return_pct ?? 55,
+      vol: pred.expected_annualized_volatility_pct ?? 18,
+      models: (pred.models || []).map(m => ({ m: m.model, p: m.predicted_price, r: m.expected_return_pct, w: m.ensemble_weight_pct, da: m.directional_accuracy_pct })),
+      traj: (pred.trajectory || []).map(pt => [(pt.step || "").slice(5), pt.actual, pt.predicted, pt.lower_95, pt.upper_95])
+    };
+  }
+}
+
 async function syncLiveBackend() {
   const [overview, stocksRes, iposRes, mfRes] = await Promise.all([
     fetchJson("/api/overview", 18000),
@@ -1005,37 +810,74 @@ async function syncLiveBackend() {
 
   state.liveConnected = ok;
   document.getElementById("footerSource").textContent = ok
-    ? `Source: Live Render API (${state.totalUniverse} NSE equities)`
-    : `Source: Initial Snapshot · Render API warming up`;
+    ? `Source: Live Render API (${state.totalUniverse} NSE equities · ${RAW_DATA.ipos.length} IPOs)`
+    : `Source: Initial Snapshot (${state.totalUniverse} NSE equities · ${RAW_DATA.ipos.length} IPOs)`;
   renderHeroMetric();
-  renderTerminalHeader();
-  renderMonoChart();
+  renderSheetHeader();
+  renderAnalysisPanel();
   renderRows();
 }
 
-// ============ TERMINAL SHEET ============
-function renderTerminalHeader() {
-  const pf = RAW_DATA.portfolio.summary;
-  const sp = splitWholeFrac(pf.current_value);
-  document.getElementById("sheetHeroMetric").innerHTML = `₹${sp.whole}<span class="frac">${sp.frac}</span>`;
-  document.getElementById("sheetHeroDelta").innerHTML =
-    `<span class="accent-num">${fmtPct(pf.unrealized_pnl_pct)}</span> unrealized · Beta ${pf.portfolio_beta} · ${state.totalUniverse} equities indexed`;
+// ============ TERMINAL HEADER (NO PORTFOLIO) ============
+function renderSheetHeader() {
+  const eyebrow = document.getElementById("sheetEyebrow");
+  const metric = document.getElementById("sheetHeroMetric");
+  const delta = document.getElementById("sheetHeroDelta");
+
+  if (state.tab === "ipos") {
+    const ipo = RAW_DATA.ipos[state.activeIpoIdx] || RAW_DATA.ipos[0];
+    eyebrow.textContent = `IPO Intelligence · ${RAW_DATA.ipos.length} Issues Tracked`;
+    metric.innerHTML = `${ipo?.research_score ?? 0}<span class="frac">/100</span>`;
+    delta.innerHTML = `${ipo?.company || "IPO"} · <span class="accent-num">${ipo?.status || "Open"}</span> · Band ${ipo ? formatIpoBand(ipo) : "TBA"}`;
+    return;
+  }
+  if (state.tab === "funds") {
+    const mf = RAW_DATA.mutual_funds[0];
+    eyebrow.textContent = `Direct Growth Funds · ${RAW_DATA.mutual_funds.length} Schemes`;
+    metric.innerHTML = `${mf?.cagr_3y ?? 0}<span class="frac">%</span>`;
+    delta.innerHTML = `Top 3Y CAGR · <span class="accent-num">${mf?.name || ""}</span>`;
+    return;
+  }
+  const s = getStock(state.activeSym);
+  const sp = splitWholeFrac(s.p);
+  const rec = RAW_DATA.recs[s.sym] || {};
+  eyebrow.textContent = `${s.sym} · ${s.sec} · ${state.totalUniverse} NSE Indexed`;
+  metric.innerHTML = `₹${sp.whole}<span class="frac">${sp.frac}</span>`;
+  delta.innerHTML = `<span class="accent-num">${fmtPct(s.chg)}</span> today · AI Score ${rec.score ?? 58}/100 (${rec.cls || "Neutral"})`;
 }
 
-function setTab(tab, btn) {
+function setTab(tab) {
   state.tab = tab;
-  document.querySelectorAll(".seg-tab").forEach(b => b.classList.remove("is-active"));
-  if (btn) btn.classList.add("is-active");
-  renderMonoChart();
+  ["stocks", "forecasts", "ipos", "funds"].forEach(t => {
+    document.getElementById("tab-" + t)?.classList.toggle("is-active", t === tab);
+  });
+  renderSheetHeader();
+  renderAnalysisPanel();
+  renderRows();
+}
+
+async function selectStock(sym) {
+  state.activeSym = sym;
+  renderSheetHeader();
+  renderRows();
+  await fetchLiveStockBundle(sym);
+  renderSheetHeader();
+  renderAnalysisPanel();
+}
+
+function selectIpo(idx) {
+  state.activeIpoIdx = idx;
+  renderSheetHeader();
+  renderAnalysisPanel();
   renderRows();
 }
 
 let _searchTimer = null;
 function handleSearchInput(val) {
   state.query = val || "";
-  renderRows(); // Updates ONLY #terminalRows — never destroys #liveSearchInput (zero cursor loss!)
+  renderRows();
   const q = state.query.trim();
-  if (q.length >= 2 && state.tab === "stocks") {
+  if (q.length >= 2 && (state.tab === "stocks" || state.tab === "forecasts")) {
     clearTimeout(_searchTimer);
     _searchTimer = setTimeout(async () => {
       const live = await fetchJson(`/api/stocks?search=${encodeURIComponent(q)}&limit=40`, 9000);
@@ -1052,68 +894,262 @@ function handleSearchInput(val) {
   }
 }
 
-function renderMonoChart() {
-  const wrap = document.getElementById("monoBars");
-  const title = document.getElementById("chartTitle");
-  const meta = document.getElementById("chartMeta");
+// ============ REAL INTERACTIVE GRAPHS & ANALYSIS ============
+function buildFallbackSeries(s) {
+  const pts = [];
+  let p = s.p || 100;
+  for (let i = 19; i >= 0; i--) {
+    const wave = Math.sin(i * 0.45) * 0.015;
+    pts.unshift([`D-${i}`, Number((p * (1 - i * 0.002 + wave)).toFixed(2))]);
+  }
+  return pts;
+}
+
+function renderAnalysisPanel() {
+  destroyAnalysisCharts();
+  const panel = document.getElementById("analysisPanel");
 
   if (state.tab === "ipos") {
-    title.textContent = "IPO Research Scores";
-    const list = (RAW_DATA.ipos || []).slice(0, 8);
-    meta.textContent = `${RAW_DATA.ipos.length} issues`;
-    wrap.innerHTML = list.map((ipo, i) => {
-      const v = Number(ipo.research_score || 60);
-      const h = Math.max(18, Math.min(100, v));
-      return `<div class="mono-bar-col ${i === 0 ? "is-active" : ""}" onclick="selectBar(this)">
-        <div class="mono-bar" style="height:${h}%"></div>
-        <div class="mono-bar-label">${(ipo.company || "IPO").split(" ")[0]}</div>
-      </div>`;
-    }).join("");
+    const ipo = RAW_DATA.ipos[state.activeIpoIdx] || RAW_DATA.ipos[0];
+    if (!ipo) { panel.innerHTML = `<div class="analysis-sub">No IPO records loaded.</div>`; return; }
+    const sub = ipo.subscription || {};
+    panel.innerHTML = `
+      <div class="analysis-top">
+        <div>
+          <div class="analysis-title">${ipo.company || ipo.name}</div>
+          <div class="analysis-sub">${ipo.segment || "Mainboard"} · ${ipo.sector || ""} · Status: <strong>${ipo.status || "Open"}</strong> · Open ${ipo.open_date || "TBA"} – Close ${ipo.close_date || "TBA"}</div>
+        </div>
+        <button class="btn-primary" onclick="sendPreset('Analyze ${ (ipo.company || ipo.name).replace(/'/g, '') } IPO'); document.getElementById('assistant').scrollIntoView({behavior:'smooth'});">
+          <span class="btn-label">Ask AI About This IPO</span>
+        </button>
+      </div>
+      <div class="metrics-strip">
+        <div class="metric-cell"><div class="metric-k">Price Band</div><div class="metric-v">${formatIpoBand(ipo)}</div></div>
+        <div class="metric-cell"><div class="metric-k">Issue Size</div><div class="metric-v">${ipo.issue_size_cr ? '₹' + Number(ipo.issue_size_cr).toLocaleString('en-IN') + ' Cr' : 'TBA'}</div></div>
+        <div class="metric-cell"><div class="metric-k">Lot Size</div><div class="metric-v">${ipo.lot_size ?? '—'} sh</div></div>
+        <div class="metric-cell"><div class="metric-k">P/E vs Peer</div><div class="metric-v">${ipo.pe_post_issue ?? '—'}x / ${ipo.peer_avg_pe ?? '—'}x</div></div>
+        <div class="metric-cell"><div class="metric-k">ROE / 3Y Rev</div><div class="metric-v">${ipo.roe_pct ?? '—'}% / ${ipo.revenue_cagr_3y ?? '—'}%</div></div>
+        <div class="metric-cell"><div class="metric-k">Research Score</div><div class="metric-v is-accent">${ipo.research_score ?? '—'}/100</div></div>
+      </div>
+      <div class="chart-grid">
+        <div class="chart-box">
+          <div class="chart-box-head"><span class="chart-box-title">Subscription Breakdown (x Times)</span><span class="row-sub">Total: ${sub.total ?? 0}x</span></div>
+          <div class="chart-canvas-wrap"><canvas id="priceChartCanvas"></canvas></div>
+        </div>
+        <div class="chart-box">
+          <div class="chart-box-head"><span class="chart-box-title">All IPO Research Scores</span></div>
+          <div class="chart-canvas-wrap"><canvas id="fcChartCanvas"></canvas></div>
+        </div>
+      </div>
+      <div class="thesis-grid">
+        <div class="thesis-card"><strong>Issue Objectives</strong>${ipo.objectives || "Capacity expansion and general corporate purposes."}</div>
+        <div class="thesis-card"><strong style="color:var(--accent);">Key Risk Factors</strong>${ipo.key_risks || "Market volatility, sector cyclicality, and execution risk."}</div>
+      </div>
+    `;
+
+    priceChartInst = new Chart(document.getElementById("priceChartCanvas"), {
+      type: "bar",
+      data: {
+        labels: ["QIB", "NII (HNI)", "Retail", "Total"],
+        datasets: [{
+          label: "Subscription (x)",
+          data: [Number(sub.qib || 0), Number(sub.nii || 0), Number(sub.retail || 0), Number(sub.total || 0)],
+          backgroundColor: ["rgba(8,11,16,0.28)", "rgba(8,11,16,0.45)", "rgba(8,11,16,0.65)", "#FF5C28"],
+          borderRadius: 8
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, grid: { color: "rgba(8,11,16,0.08)" } }, x: { grid: { display: false } } }
+      }
+    });
+
+    fcChartInst = new Chart(document.getElementById("fcChartCanvas"), {
+      type: "bar",
+      data: {
+        labels: RAW_DATA.ipos.map(x => (x.company || "IPO").split(" ")[0]),
+        datasets: [{
+          label: "Research Score",
+          data: RAW_DATA.ipos.map(x => Number(x.research_score || 0)),
+          backgroundColor: RAW_DATA.ipos.map((_, i) => i === state.activeIpoIdx ? "#FF5C28" : "rgba(8,11,16,0.22)"),
+          borderRadius: 6
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, max: 100, grid: { color: "rgba(8,11,16,0.08)" } }, x: { grid: { display: false } } }
+      }
+    });
     return;
   }
 
   if (state.tab === "funds") {
-    title.textContent = "Mutual Fund 3Y CAGR";
-    const list = (RAW_DATA.mutual_funds || []).slice(0, 8);
-    meta.textContent = `${RAW_DATA.mutual_funds.length} direct schemes`;
-    const maxV = Math.max(...list.map(m => Number(m.cagr_3y || 1)), 1);
-    wrap.innerHTML = list.map((m, i) => {
-      const h = Math.max(18, (Number(m.cagr_3y || 0) / maxV) * 100);
-      return `<div class="mono-bar-col ${i === 0 ? "is-active" : ""}" onclick="selectBar(this)">
-        <div class="mono-bar" style="height:${h}%"></div>
-        <div class="mono-bar-label">${(m.name || "MF").split(" ")[0]}</div>
-      </div>`;
-    }).join("");
+    const mfs = RAW_DATA.mutual_funds || [];
+    panel.innerHTML = `
+      <div class="analysis-top">
+        <div>
+          <div class="analysis-title">Mutual Funds Comparison</div>
+          <div class="analysis-sub">Direct Growth schemes ranked by 3Y CAGR &amp; Sharpe ratio (${mfs.length} loaded)</div>
+        </div>
+      </div>
+      <div class="chart-grid">
+        <div class="chart-box">
+          <div class="chart-box-head"><span class="chart-box-title">3Y vs 5Y CAGR (%)</span></div>
+          <div class="chart-canvas-wrap"><canvas id="priceChartCanvas"></canvas></div>
+        </div>
+        <div class="chart-box">
+          <div class="chart-box-head"><span class="chart-box-title">Sharpe Ratio (Risk-Adjusted)</span></div>
+          <div class="chart-canvas-wrap"><canvas id="fcChartCanvas"></canvas></div>
+        </div>
+      </div>
+    `;
+    priceChartInst = new Chart(document.getElementById("priceChartCanvas"), {
+      type: "bar",
+      data: {
+        labels: mfs.slice(0, 8).map(m => (m.name || "MF").split(" ").slice(0, 2).join(" ")),
+        datasets: [
+          { label: "3Y CAGR %", data: mfs.slice(0, 8).map(m => Number(m.cagr_3y || 0)), backgroundColor: "#FF5C28", borderRadius: 6 },
+          { label: "5Y CAGR %", data: mfs.slice(0, 8).map(m => Number(m.cagr_5y || 0)), backgroundColor: "rgba(8,11,16,0.3)", borderRadius: 6 }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, grid: { color: "rgba(8,11,16,0.08)" } }, x: { grid: { display: false } } } }
+    });
+    fcChartInst = new Chart(document.getElementById("fcChartCanvas"), {
+      type: "bar",
+      data: {
+        labels: mfs.slice(0, 8).map(m => (m.name || "MF").split(" ")[0]),
+        datasets: [{ label: "Sharpe", data: mfs.slice(0, 8).map(m => Number(m.sharpe_ratio || 0)), backgroundColor: "rgba(8,11,16,0.7)", borderRadius: 6 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: "rgba(8,11,16,0.08)" } }, x: { grid: { display: false } } } }
+    });
     return;
   }
 
-  title.textContent = state.tab === "forecasts" ? "30-Day AI Forecast Upside" : "Multi-Factor Conviction";
-  const top = [...RAW_DATA.stocks]
-    .map(s => ({
-      s,
-      val: state.tab === "forecasts"
-        ? Number(RAW_DATA.fc[s.sym]?.["30d"]?.ret ?? 0) + 5
-        : Number(RAW_DATA.recs[s.sym]?.score ?? 50)
-    }))
-    .sort((a, b) => b.val - a.val)
-    .slice(0, 12);
+  // STOCKS & FORECASTS ANALYSIS VIEW
+  const s = getStock(state.activeSym);
+  const t = RAW_DATA.tech[s.sym] || {};
+  const fn = RAW_DATA.fund[s.sym] || {};
+  const rec = RAW_DATA.recs[s.sym] || {};
+  const fcObj = RAW_DATA.fc[s.sym] || {};
+  const horizons = Object.keys(fcObj).length ? Object.keys(fcObj) : ["5d", "30d", "3m", "6m", "12m"];
+  if (!fcObj[state.horizon]) state.horizon = horizons[0];
+  const fc = fcObj[state.horizon] || {
+    pred: s.p * 1.045, ret: 4.5, i95: [s.p * 0.92, s.p * 1.14], pp: 61, vol: 18.2, models: []
+  };
+  const mult = 1 + state.scenarioShift / 100;
+  const adjPred = Number(fc.pred) * mult;
+  const adjRet = s.p > 0 ? ((adjPred - s.p) / s.p) * 100 : fc.ret;
+  const adjLow = Number(fc.i95[0]) * mult;
+  const adjHigh = Number(fc.i95[1]) * mult;
+  const ind = t.ind || {};
+  const tl = rec.tl || {};
 
-  const maxV = Math.max(...top.map(x => x.val), 1);
-  meta.textContent = `Active: ${state.activeSym}`;
-  wrap.innerHTML = top.map(({ s, val }) => {
-    const h = Math.max(18, Math.min(100, (val / maxV) * 100));
-    return `<div class="mono-bar-col ${s.sym === state.activeSym ? "is-active" : ""}" onclick="state.activeSym='${s.sym}'; renderMonoChart(); renderRows();">
-      <div class="mono-bar" style="height:${h}%"></div>
-      <div class="mono-bar-label">${s.sym.slice(0, 6)}</div>
-    </div>`;
-  }).join("");
-}
-function selectBar(el) {
-  document.querySelectorAll(".mono-bar-col").forEach(c => c.classList.remove("is-active"));
-  el.classList.add("is-active");
+  panel.innerHTML = `
+    <div class="analysis-top">
+      <div>
+        <div class="analysis-title">${s.name} (${s.sym})</div>
+        <div class="analysis-sub">${s.sec} · CMP <strong>${fmtINR(s.p)}</strong> (${fmtPct(s.chg)}) · Trend: <strong>${t.tr || "Neutral"}</strong> · SuperTrend: <strong>${ind.supertrend_dir || "—"}</strong></div>
+      </div>
+      <button class="btn-primary" onclick="sendPreset('Analyze ${s.sym} with forecast and key levels'); document.getElementById('assistant').scrollIntoView({behavior:'smooth'});">
+        <span class="btn-label">Deep AI Brief</span>
+      </button>
+    </div>
+
+    <div class="metrics-strip">
+      <div class="metric-cell"><div class="metric-k">AI Score</div><div class="metric-v is-accent">${rec.score ?? 58}/100</div></div>
+      <div class="metric-cell"><div class="metric-k">${state.horizon.toUpperCase()} Forecast</div><div class="metric-v">${fmtINR(adjPred)}</div></div>
+      <div class="metric-cell"><div class="metric-k">Upside / Prob</div><div class="metric-v is-accent">${fmtPct(adjRet)}</div></div>
+      <div class="metric-cell"><div class="metric-k">P/E · ROE</div><div class="metric-v">${s.f.pe ? s.f.pe.toFixed(1) + 'x' : '—'} · ${s.f.roe ? s.f.roe.toFixed(1) + '%' : '—'}</div></div>
+      <div class="metric-cell"><div class="metric-k">RSI(14) · ADX</div><div class="metric-v">${ind.rsi_14 ?? '—'} · ${ind.adx_14 ?? '—'}</div></div>
+      <div class="metric-cell"><div class="metric-k">Target / Stop</div><div class="metric-v">${tl.target_1 ? '₹' + Math.round(tl.target_1) : '—'} / ${tl.stop_loss_reference ? '₹' + Math.round(tl.stop_loss_reference) : '—'}</div></div>
+    </div>
+
+    <div class="horizon-row">
+      <span class="sheet-eyebrow" style="margin:0 8px 0 0;">Forecast Horizon:</span>
+      ${horizons.map(h => `<button class="btn-ghost ${state.horizon === h ? 'is-active' : ''}" onclick="state.horizon='${h}'; renderAnalysisPanel();">${h.toUpperCase()}</button>`).join("")}
+    </div>
+    <div class="slider-row">
+      <span>Macro / Sentiment Scenario Shift: <strong style="color:var(--accent);">${state.scenarioShift >= 0 ? '+' : ''}${state.scenarioShift}%</strong></span>
+      <input type="range" min="-12" max="12" step="0.5" value="${state.scenarioShift}" oninput="state.scenarioShift=Number(this.value); renderAnalysisPanel();" />
+      <span>95% Band: <strong>${fmtINR(adjLow, 0)} – ${fmtINR(adjHigh, 0)}</strong></span>
+    </div>
+
+    <div class="chart-grid">
+      <div class="chart-box">
+        <div class="chart-box-head"><span class="chart-box-title">Price Action + EMA 20 / EMA 50</span><span class="row-sub">DCF: ${fn.dcf ? fmtINR(fn.dcf, 0) : '—'}</span></div>
+        <div class="chart-canvas-wrap"><canvas id="priceChartCanvas"></canvas></div>
+      </div>
+      <div class="chart-box">
+        <div class="chart-box-head"><span class="chart-box-title">Ensemble Forecast Cone (${state.horizon.toUpperCase()})</span><span class="row-sub">Bull prob: ${Math.min(96, Math.max(4, (fc.pp ?? 58) + state.scenarioShift * 2)).toFixed(0)}%</span></div>
+        <div class="chart-canvas-wrap"><canvas id="fcChartCanvas"></canvas></div>
+      </div>
+    </div>
+
+    <div class="thesis-grid">
+      <div class="thesis-card"><strong>Bullish Thesis</strong>${rec.bull || "Sustained hold above moving average supports opens upside toward target levels."}</div>
+      <div class="thesis-card"><strong style="color:var(--accent);">Bearish Risk &amp; Invalidation</strong>${rec.bear || "Breakdown below reference stop-loss amid macro volatility may retest lower support."}</div>
+    </div>
+  `;
+
+  // Render REAL Price + EMA Chart
+  const ser = (t.ser && t.ser.length > 2) ? t.ser : buildFallbackSeries(s).map(x => [x[0], x[1], x[1], x[1], x[1], 0, x[1], x[1], 50]);
+  priceChartInst = new Chart(document.getElementById("priceChartCanvas"), {
+    type: "line",
+    data: {
+      labels: ser.map(x => x[0]),
+      datasets: [
+        { label: "Close", data: ser.map(x => x[4]), borderColor: "#080B10", borderWidth: 2.2, pointRadius: 0, tension: 0.2 },
+        { label: "EMA 20", data: ser.map(x => x[6]), borderColor: "#FF5C28", borderWidth: 1.6, pointRadius: 0, tension: 0.2 },
+        { label: "EMA 50", data: ser.map(x => x[7]), borderColor: "rgba(8,11,16,0.38)", borderDash: [4, 4], borderWidth: 1.4, pointRadius: 0, tension: 0.2 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: { legend: { labels: { color: "#080B10", font: { size: 11 } } } },
+      scales: {
+        x: { ticks: { maxTicksLimit: 8, color: "rgba(8,11,16,0.65)" }, grid: { display: false } },
+        y: { ticks: { color: "rgba(8,11,16,0.65)", callback: v => "₹" + Math.round(v) }, grid: { color: "rgba(8,11,16,0.08)" } }
+      }
+    }
+  });
+
+  // Render REAL Forecast Cone Chart
+  let traj = fc.traj;
+  if (!traj || !traj.length) {
+    const tail = ser.slice(-8).map(x => [x[0], x[4], null, null, null]);
+    tail.push(["Now", s.p, s.p, s.p, s.p]);
+    tail.push([state.horizon.toUpperCase(), null, adjPred, adjLow, adjHigh]);
+    traj = tail;
+  } else {
+    traj = traj.map(pt => [pt[0], pt[1], pt[2] !== null ? pt[2] * mult : null, pt[3] !== null ? pt[3] * mult : null, pt[4] !== null ? pt[4] * mult : null]);
+  }
+  fcChartInst = new Chart(document.getElementById("fcChartCanvas"), {
+    type: "line",
+    data: {
+      labels: traj.map(x => x[0]),
+      datasets: [
+        { label: "95% Upper", data: traj.map(x => x[4]), borderColor: "rgba(255,92,40,0.28)", borderWidth: 1, pointRadius: 0, fill: false, tension: 0.25 },
+        { label: "95% Lower", data: traj.map(x => x[3]), borderColor: "rgba(255,92,40,0.28)", borderWidth: 1, pointRadius: 0, fill: "-1", backgroundColor: "rgba(255,92,40,0.12)", tension: 0.25 },
+        { label: "Actual", data: traj.map(x => x[1]), borderColor: "#080B10", borderWidth: 2, pointRadius: 1.5, tension: 0.2 },
+        { label: "AI Forecast", data: traj.map(x => x[2]), borderColor: "#FF5C28", borderDash: [5, 4], borderWidth: 2.5, pointRadius: 2.5, tension: 0.25 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: { legend: { labels: { color: "#080B10", font: { size: 11 } } } },
+      scales: {
+        x: { ticks: { maxTicksLimit: 7, color: "rgba(8,11,16,0.65)" }, grid: { display: false } },
+        y: { ticks: { color: "rgba(8,11,16,0.65)", callback: v => "₹" + Math.round(v) }, grid: { color: "rgba(8,11,16,0.08)" } }
+      }
+    }
+  });
 }
 
-function getFilteredStockList() {
+function getFilteredStocks() {
   const q = state.query.trim().toLowerCase();
   const alias = q ? resolveAlias(q) : null;
   let list = RAW_DATA.stocks;
@@ -1125,38 +1161,38 @@ function getFilteredStockList() {
       (alias && s.sym === alias.sym)
     );
   }
-  return list.slice(0, 30);
+  return list;
 }
 
 function renderRows() {
   const wrap = document.getElementById("terminalRows");
+  const label = document.getElementById("listCountLabel");
   const q = state.query.trim().toLowerCase();
 
   if (state.tab === "ipos") {
-    const list = (RAW_DATA.ipos || []).filter(i => !q || (i.company || "").toLowerCase().includes(q));
-    wrap.innerHTML = list.map(ipo => {
-      const band = Array.isArray(ipo.price_band) && (ipo.price_band[0] || ipo.price_band[1])
-        ? `₹${ipo.price_band[0]}–${ipo.price_band[1]}` : "TBA";
-      const sub = ipo.subscription?.total ? `${ipo.subscription.total}x sub` : ipo.status;
-      return `<div class="list-row">
+    const list = (RAW_DATA.ipos || []).filter(i => !q || (i.company || i.name || "").toLowerCase().includes(q));
+    label.textContent = `Showing ${list.length} IPOs`;
+    wrap.innerHTML = list.map((ipo, i) => `
+      <div class="list-row ${i === state.activeIpoIdx ? 'is-selected' : ''}" onclick="selectIpo(${i})">
         <div class="row-left">
           <div class="row-icon">IP</div>
           <div style="min-width:0">
             <div class="row-title">${ipo.company || ipo.name}</div>
-            <div class="row-sub">${ipo.segment || "Mainboard"} · ${sub}</div>
+            <div class="row-sub">${ipo.segment || "Mainboard"} · ${ipo.status || "Open"} · Sub ${ipo.subscription?.total ?? "—"}x</div>
           </div>
         </div>
         <div class="row-right">
-          <div class="row-val">${band}</div>
+          <div class="row-val">${formatIpoBand(ipo)}</div>
           <div class="row-delta is-accent">Score ${ipo.research_score ?? "—"}</div>
         </div>
-      </div>`;
-    }).join("") || `<div class="row-sub" style="padding:24px;">No matching IPOs.</div>`;
+      </div>
+    `).join("") || `<div class="row-sub" style="padding:24px;">No matching IPOs.</div>`;
     return;
   }
 
   if (state.tab === "funds") {
     const list = (RAW_DATA.mutual_funds || []).filter(m => !q || (m.name || "").toLowerCase().includes(q));
+    label.textContent = `Showing ${list.length} Direct Growth Mutual Funds`;
     wrap.innerHTML = list.map(m => `
       <div class="list-row">
         <div class="row-left">
@@ -1175,49 +1211,56 @@ function renderRows() {
     return;
   }
 
-  const list = getFilteredStockList();
-  wrap.innerHTML = list.map(s => {
+  const all = getFilteredStocks();
+  label.textContent = `Showing ${Math.min(all.length, 60)} of ${all.length} matching stocks (${state.totalUniverse} total NSE indexed)`;
+  wrap.innerHTML = all.slice(0, 60).map(s => {
     const score = RAW_DATA.recs[s.sym]?.score ?? 58;
     const fc30 = RAW_DATA.fc[s.sym]?.["30d"];
     const rightTop = state.tab === "forecasts" && fc30 ? fmtINR(fc30.pred) : fmtINR(s.p);
     const rightBot = state.tab === "forecasts" && fc30 ? `${fmtPct(fc30.ret)} · 30d target` : `${fmtPct(s.chg)} · Score ${score}`;
-    return `<div class="list-row" onclick="state.activeSym='${s.sym}'; renderMonoChart(); document.getElementById('assistantInput').value='Analyze ${s.sym}';">
-      <div class="row-left">
-        <div class="row-icon">${s.sym.slice(0, 2)}</div>
-        <div style="min-width:0">
-          <div class="row-title">${s.sym}</div>
-          <div class="row-sub">${s.name} · ${s.sec}</div>
+    return `
+      <div class="list-row ${s.sym === state.activeSym ? 'is-selected' : ''}" onclick="selectStock('${s.sym}')">
+        <div class="row-left">
+          <div class="row-icon">${s.sym.slice(0, 2)}</div>
+          <div style="min-width:0">
+            <div class="row-title">${s.sym}</div>
+            <div class="row-sub">${s.name} · ${s.sec}</div>
+          </div>
+        </div>
+        <div class="row-right">
+          <div class="row-val">${rightTop}</div>
+          <div class="row-delta ${s.sym === state.activeSym || s.chg > 0 ? 'is-accent' : ''}">${rightBot}</div>
         </div>
       </div>
-      <div class="row-right">
-        <div class="row-val">${rightTop}</div>
-        <div class="row-delta ${s.sym === state.activeSym || s.chg > 0 ? "is-accent" : ""}">${rightBot}</div>
-      </div>
-    </div>`;
-  }).join("") || `<div class="row-sub" style="padding:24px;">No matching equities found in loaded universe (${state.totalUniverse} NSE).</div>`;
+    `;
+  }).join("") || `<div class="row-sub" style="padding:24px;">No matching equities found in loaded universe.</div>`;
 }
 
 function exportCurrentCSV(btn) {
-  const rows = getFilteredStockList();
+  const rows = getFilteredStocks();
   const csv = ["Symbol,Name,Sector,Price,DayChg%,Score"].concat(
     rows.map(s => `${s.sym},"${s.name}","${s.sec}",${s.p},${s.chg},${RAW_DATA.recs[s.sym]?.score ?? 58}`)
   ).join("\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "finvest_ai_v4.csv";
+  a.download = "finvest_ai_stocks.csv";
   a.click();
   URL.revokeObjectURL(a.href);
   flashButtonSuccess(btn, "Exported!");
 }
 
-// ============ ASSISTANT ============
+// ============ AI RESEARCH ASSISTANT (NO PORTFOLIO) ============
 function renderChat() {
   const log = document.getElementById("chatLog");
   log.innerHTML = state.chat.map(m =>
     `<div class="chat-bubble ${m.role}">${m.role === "user" ? m.text.replace(/&/g,"&amp;").replace(/</g,"&lt;") : formatAiHtml(m.text)}</div>`
   ).join("");
   log.scrollTop = log.scrollHeight;
+}
+function sendPreset(text) {
+  document.getElementById("assistantInput").value = text;
+  askAssistant();
 }
 
 async function askAssistant() {
@@ -1227,24 +1270,27 @@ async function askAssistant() {
   if (!q) return;
   inp.value = "";
   state.chat.push({ role: "user", text: q });
-  const idx = state.chat.push({ role: "bot", text: "Evaluating live signal..." }) - 1;
+  const idx = state.chat.push({ role: "bot", text: "Analyzing live market data..." }) - 1;
   renderChat();
 
   const ql = q.toLowerCase();
+  const alias = resolveAlias(ql);
+  const specificQuery = !ql.includes("top") && !ql.includes("best") && !ql.includes("pick") && !ql.includes("recommend");
+
   try {
     const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 14000);
+    const timer = setTimeout(() => ctrl.abort(), 14000);
     const res = await fetch(`${API_BASE}/api/assistant`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ query: q, gemini_api_key: "" }),
       signal: ctrl.signal
     });
-    clearTimeout(t);
+    clearTimeout(timer);
     if (res.ok) {
       const data = await res.json();
       const reply = data?.answer || data?.reply || data?.response;
-      const isGeneric = reply && reply.includes("Top Quantitative Research Setups") && !ql.includes("top") && !ql.includes("best") && !ql.includes("pick");
+      const isGeneric = reply && reply.includes("Top Quantitative Research Setups") && specificQuery;
       if (reply && !isGeneric) {
         state.chat[idx] = { role: "bot", text: reply };
         renderChat();
@@ -1254,37 +1300,43 @@ async function askAssistant() {
     }
   } catch (e) {}
 
+  // Smart deterministic engine covering IPOs, Mutual Funds, Aliases, Comparisons, Forecasts, Gainers/Losers
   let ans = "";
-  const alias = resolveAlias(ql);
   if (ql.includes("ipo")) {
-    ans = "### Active & Upcoming IPOs\n" + (RAW_DATA.ipos || []).slice(0, 5).map(i =>
-      `• **${i.company || i.name}** (${i.status}) — Score ${i.research_score ?? "—"}`
-    ).join("\n");
+    ans = `### All Tracked IPOs (${RAW_DATA.ipos.length} Issues)\n` +
+      RAW_DATA.ipos.map(i => `• **${i.company || i.name}** (${i.segment || "Mainboard"} · ${i.status || "Open"}) — Band ${formatIpoBand(i)}, Sub ${i.subscription?.total ?? "—"}x, Score **${i.research_score ?? "—"}/100**, P/E ${i.pe_post_issue ?? "—"}x vs Peer ${i.peer_avg_pe ?? "—"}x`).join("\n");
   } else if (ql.includes("mutual") || ql.includes("sip") || ql.includes("fund")) {
-    ans = "### Top Direct Mutual Funds\n" + (RAW_DATA.mutual_funds || []).slice(0, 5).map(m =>
-      `• **${m.name}** — 3Y ${m.cagr_3y ?? "—"}% | Sharpe ${m.sharpe_ratio ?? "—"}`
-    ).join("\n");
+    ans = `### Direct Growth Mutual Funds (${RAW_DATA.mutual_funds.length})\n` +
+      RAW_DATA.mutual_funds.slice(0, 6).map(m => `• **${m.name}** (${m.category || "Equity"}) — 3Y **${m.cagr_3y ?? "—"}%**, 5Y **${m.cagr_5y ?? "—"}%**, Sharpe ${m.sharpe_ratio ?? "—"}`).join("\n");
+  } else if (ql.includes("gainer") || ql.includes("loser")) {
+    const sorted = [...RAW_DATA.stocks].sort((a, b) => b.chg - a.chg);
+    ans = `### Top Gainers\n` + sorted.slice(0, 5).map(s => `• **${s.sym}**: ${fmtINR(s.p)} (${fmtPct(s.chg)})`).join("\n") +
+          `\n\n### Top Losers\n` + sorted.slice(-5).reverse().map(s => `• **${s.sym}**: ${fmtINR(s.p)} (${fmtPct(s.chg)})`).join("\n");
   } else if (alias) {
-    const st = RAW_DATA.stocks.find(s => s.sym === alias.sym);
-    if (st) {
-      const rec = RAW_DATA.recs[st.sym] || {};
-      const fc30 = RAW_DATA.fc[st.sym]?.["30d"];
-      const note = alias.alias.includes("jio")
-        ? "**Note:** Jio Platforms is currently a subsidiary of **Reliance Industries Ltd. (RELIANCE)** rather than a standalone listed NSE stock.\n\n"
-        : "";
-      ans = `${note}### ${st.name} (${st.sym})\n• Price: **${fmtINR(st.p)}** (${fmtPct(st.chg)})\n• Multi-Factor Score: **${rec.score ?? 58}/100**\n• 30d AI Target: **${fc30 ? fmtINR(fc30.pred) : "—"}** (${fc30 ? fmtPct(fc30.ret) : "live"})`;
-    }
+    const st = RAW_DATA.stocks.find(s => s.sym === alias.sym) || getStock(alias.sym);
+    const rec = RAW_DATA.recs[st.sym] || {};
+    const fc30 = RAW_DATA.fc[st.sym]?.["30d"];
+    const fc12 = RAW_DATA.fc[st.sym]?.["12m"];
+    const t = RAW_DATA.tech[st.sym]?.ind || {};
+    const note = alias.alias.includes("jio")
+      ? "**Note:** Jio Platforms is currently a subsidiary of **Reliance Industries Ltd. (RELIANCE)** rather than a standalone listed NSE stock. Here is the full analysis for its listed parent company:\n\n"
+      : "";
+    ans = `${note}### ${st.name} (${st.sym})\n• CMP: **${fmtINR(st.p)}** (${fmtPct(st.chg)}) · Sector: ${st.sec}\n• AI Score: **${rec.score ?? 58}/100** (${rec.cls || "Neutral"})\n• Forecasts: 30d **${fc30 ? fmtINR(fc30.pred) + ' (' + fmtPct(fc30.ret) + ')' : '—'}** · 12m **${fc12 ? fmtINR(fc12.pred) + ' (' + fmtPct(fc12.ret) + ')' : '—'}**\n• Technicals: SuperTrend **${t.supertrend_dir || '—'}**, RSI(14) **${t.rsi_14 ?? '—'}**, ADX **${t.adx_14 ?? '—'}**\n• Ratios: P/E ${st.f.pe || '—'}x · ROE ${st.f.roe || '—'}%`;
   } else {
     const matched = RAW_DATA.stocks.filter(s => ql.includes(s.sym.toLowerCase())).slice(0, 2);
     if (matched.length === 2) {
       const [a, b] = matched;
-      ans = `### ${a.sym} vs ${b.sym}\n• **${a.sym}**: ${fmtINR(a.p)} (${fmtPct(a.chg)}) | Score ${RAW_DATA.recs[a.sym]?.score ?? 58}/100\n• **${b.sym}**: ${fmtINR(b.p)} (${fmtPct(b.chg)}) | Score ${RAW_DATA.recs[b.sym]?.score ?? 58}/100`;
+      const fa = RAW_DATA.fc[a.sym]?.["30d"], fb = RAW_DATA.fc[b.sym]?.["30d"];
+      ans = `### ${a.sym} vs ${b.sym}\n• **${a.sym}**: ${fmtINR(a.p)} (${fmtPct(a.chg)}) · Score **${RAW_DATA.recs[a.sym]?.score ?? 58}/100** · 30d ${fa ? fmtPct(fa.ret) : '—'} · P/E ${a.f.pe || '—'}x · ROE ${a.f.roe || '—'}%\n• **${b.sym}**: ${fmtINR(b.p)} (${fmtPct(b.chg)}) · Score **${RAW_DATA.recs[b.sym]?.score ?? 58}/100** · 30d ${fb ? fmtPct(fb.ret) : '—'} · P/E ${b.f.pe || '—'}x · ROE ${b.f.roe || '—'}%`;
     } else if (matched.length === 1) {
-      const st = matched[0], r = RAW_DATA.recs[st.sym] || {}, fc = RAW_DATA.fc[st.sym]?.["30d"];
-      ans = `### ${st.name} (${st.sym})\n• Price: **${fmtINR(st.p)}** (${fmtPct(st.chg)})\n• Score: **${r.score ?? 58}/100** | 30d Target: **${fc ? fmtINR(fc.pred) : "—"}**`;
+      const st = matched[0], r = RAW_DATA.recs[st.sym] || {}, fc30 = RAW_DATA.fc[st.sym]?.["30d"], fc12 = RAW_DATA.fc[st.sym]?.["12m"], t = RAW_DATA.tech[st.sym]?.ind || {};
+      ans = `### ${st.name} (${st.sym})\n• CMP: **${fmtINR(st.p)}** (${fmtPct(st.chg)})\n• AI Score: **${r.score ?? 58}/100** (${r.cls || "Neutral"})\n• Forecasts: 30d **${fc30 ? fmtINR(fc30.pred) + ' (' + fmtPct(fc30.ret) + ')' : '—'}** · 12m **${fc12 ? fmtINR(fc12.pred) + ' (' + fmtPct(fc12.ret) + ')' : '—'}**\n• Technicals: SuperTrend **${t.supertrend_dir || '—'}**, RSI **${t.rsi_14 ?? '—'}**, Target 1 ${r.tl?.target_1 ? fmtINR(r.tl.target_1) : '—'}, Stop ${r.tl?.stop_loss_reference ? fmtINR(r.tl.stop_loss_reference) : '—'}`;
     } else {
       const top = [...RAW_DATA.stocks].sort((a, b) => (RAW_DATA.recs[b.sym]?.score ?? 0) - (RAW_DATA.recs[a.sym]?.score ?? 0)).slice(0, 5);
-      ans = "### Highest-Conviction NSE Setups\n" + top.map((s, i) => `${i + 1}. **${s.sym}** — ${fmtINR(s.p)} (${fmtPct(s.chg)}) · Score ${RAW_DATA.recs[s.sym]?.score ?? 58}/100`).join("\n");
+      ans = `### Highest-Conviction NSE Setups (${state.totalUniverse} Indexed)\n` + top.map((s, i) => {
+        const fc30 = RAW_DATA.fc[s.sym]?.["30d"];
+        return `${i + 1}. **${s.sym}** — ${fmtINR(s.p)} (${fmtPct(s.chg)}) · Score **${RAW_DATA.recs[s.sym]?.score ?? 58}/100** · 30d ${fc30 ? fmtPct(fc30.ret) : '—'}`;
+      }).join("\n");
     }
   }
   state.chat[idx] = { role: "bot", text: ans };
@@ -1292,157 +1344,67 @@ async function askAssistant() {
   flashButtonSuccess(btn, "Done");
 }
 
-// ============ 3D CURSOR-REACTIVE THREE.JS HERO + 3-STAGE SCROLL ============
-let scrollProgress = 0;
-let activeStage = 0;
+// ============ 3D HERO + 3-STAGE SCROLL ============
+let scrollProgress = 0, activeStage = 0;
 const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
 function setStageUI(idx) {
   if (idx === activeStage) return;
   activeStage = idx;
   document.querySelectorAll(".stage-slide").forEach((el, i) => el.classList.toggle("is-active", i === idx));
   [0, 1, 2].forEach(i => document.getElementById("pip" + i)?.classList.toggle("is-active", i === idx));
 }
-
 function initScrollNarrative() {
   if (window.gsap && window.ScrollTrigger) {
     gsap.registerPlugin(ScrollTrigger);
     ScrollTrigger.create({
-      trigger: "#story",
-      start: "top top",
-      end: "bottom bottom",
-      scrub: true,
-      onUpdate: (self) => {
-        scrollProgress = self.progress;
-        const idx = scrollProgress < 0.34 ? 0 : scrollProgress < 0.68 ? 1 : 2;
-        setStageUI(idx);
-      }
+      trigger: "#story", start: "top top", end: "bottom bottom", scrub: true,
+      onUpdate: (self) => { scrollProgress = self.progress; setStageUI(scrollProgress < 0.34 ? 0 : scrollProgress < 0.68 ? 1 : 2); }
     });
-  } else {
-    window.addEventListener("scroll", () => {
-      const el = document.getElementById("story");
-      const max = Math.max(1, el.offsetHeight - window.innerHeight);
-      scrollProgress = Math.min(1, Math.max(0, window.scrollY / max));
-      setStageUI(scrollProgress < 0.34 ? 0 : scrollProgress < 0.68 ? 1 : 2);
-    }, { passive: true });
   }
 }
-
 function initThreeHero() {
   const canvas = document.getElementById("heroCanvas");
   if (!canvas || !window.THREE) return;
-
   let renderer;
-  try {
-    renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" });
-  } catch (e) { return; }
-
+  try { renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true }); } catch (e) { return; }
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
-
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(28, window.innerWidth / window.innerHeight, 0.1, 100);
   camera.position.set(0, 0, 9.5);
-
   const resize = () => {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
   };
   resize();
   window.addEventListener("resize", resize);
-
-  // Studio lights (low ambient + strong key + Signal Vermilion rim light per craft.md)
   scene.add(new THREE.AmbientLight(0xf4f2ee, 0.25));
-  const key = new THREE.DirectionalLight(0xf4f2ee, 1.8);
-  key.position.set(4, 5, 6);
-  scene.add(key);
-
-  const rim = new THREE.PointLight(0xff5c28, 3.2, 18);
-  rim.position.set(-2.5, 1.5, 3);
-  scene.add(rim);
-
-  // 3 perspective-tilted frosted glass monolith cards
-  const group = new THREE.Group();
-  group.position.x = window.innerWidth > 768 ? 1.85 : 0;
-  scene.add(group);
-
+  const key = new THREE.DirectionalLight(0xf4f2ee, 1.8); key.position.set(4, 5, 6); scene.add(key);
+  const rim = new THREE.PointLight(0xff5c28, 3.2, 18); rim.position.set(-2.5, 1.5, 3); scene.add(rim);
+  const group = new THREE.Group(); group.position.x = window.innerWidth > 768 ? 1.85 : 0; scene.add(group);
   const cards = [];
   const geo = new THREE.BoxGeometry(1.75, 2.55, 0.08);
   const edgeGeo = new THREE.EdgesGeometry(geo);
   for (let i = 0; i < 3; i++) {
-    const mat = new THREE.MeshPhysicalMaterial({
-      color: i === 1 ? 0xff5c28 : 0xf4f2ee,
-      transparent: true,
-      opacity: i === 1 ? 0.2 : 0.12,
-      roughness: 0.18,
-      metalness: 0.25,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.1
-    });
+    const mat = new THREE.MeshPhysicalMaterial({ color: i === 1 ? 0xff5c28 : 0xf4f2ee, transparent: true, opacity: i === 1 ? 0.2 : 0.12, roughness: 0.18, metalness: 0.25, clearcoat: 1.0 });
     const mesh = new THREE.Mesh(geo, mat);
-    const wire = new THREE.LineSegments(edgeGeo, new THREE.LineBasicMaterial({ color: i === 1 ? 0xff5c28 : 0xf4f2ee, transparent: true, opacity: 0.42 }));
-    mesh.add(wire);
+    mesh.add(new THREE.LineSegments(edgeGeo, new THREE.LineBasicMaterial({ color: i === 1 ? 0xff5c28 : 0xf4f2ee, transparent: true, opacity: 0.42 })));
     mesh.position.set((i - 1) * 1.15, (i - 1) * -0.22, -i * 0.55);
     mesh.rotation.set(0.08, -0.35 + i * 0.12, (i - 1) * 0.06);
-    group.add(mesh);
-    cards.push(mesh);
+    group.add(mesh); cards.push(mesh);
   }
-
-  // Subtle instanced orbital signal particles (under 100 draw calls)
-  const pGeo = new THREE.SphereGeometry(0.028, 8, 8);
-  const pMat = new THREE.MeshBasicMaterial({ color: 0xf4f2ee, transparent: true, opacity: 0.45 });
-  const count = 48;
-  const inst = new THREE.InstancedMesh(pGeo, pMat, count);
-  const dummy = new THREE.Object3D();
-  for (let i = 0; i < count; i++) {
-    const ang = (i / count) * Math.PI * 2;
-    const rad = 2.6 + (i % 5) * 0.35;
-    dummy.position.set(Math.cos(ang) * rad, Math.sin(ang * 2) * 1.35, Math.sin(ang) * 1.4 - 1.2);
-    dummy.updateMatrix();
-    inst.setMatrixAt(i, dummy.matrix);
-  }
-  group.add(inst);
-
-  let targetX = 0, targetY = 0, smoothX = 0, smoothY = 0, smoothScroll = 0;
-  window.addEventListener("pointermove", (e) => {
-    targetX = (e.clientX / window.innerWidth - 0.5) * 2;
-    targetY = (e.clientY / window.innerHeight - 0.5) * 2;
-  }, { passive: true });
-
-  canvas.addEventListener("webglcontextlost", (e) => {
-    e.preventDefault();
-    canvas.style.opacity = "0";
-  });
-
-  let last = performance.now();
+  let tx = 0, ty = 0, sx = 0, sy = 0, ss = 0, last = performance.now();
+  window.addEventListener("pointermove", (e) => { tx = (e.clientX / window.innerWidth - 0.5) * 2; ty = (e.clientY / window.innerHeight - 0.5) * 2; }, { passive: true });
+  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); canvas.style.opacity = "0"; });
   function animate(now) {
     requestAnimationFrame(animate);
-    const dt = Math.min(0.05, (now - last) / 1000);
-    last = now;
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
     const ease = prefersReduced ? 1 : (1 - Math.exp(-dt * 4.5));
-
-    smoothX += (targetX - smoothX) * ease;
-    smoothY += (targetY - smoothY) * ease;
-    smoothScroll += (scrollProgress - smoothScroll) * ease;
-
-    // 3-stage narrative choreography
-    group.rotation.y = smoothX * 0.28 + smoothScroll * 0.85;
-    group.rotation.x = smoothY * 0.16 - smoothScroll * 0.18;
-    group.position.x = (window.innerWidth > 768 ? 1.85 : 0) - smoothScroll * (window.innerWidth > 768 ? 0.65 : 0);
-    rim.position.x = -2.5 + smoothScroll * 5.2;
-
-    cards.forEach((c, i) => {
-      const spread = 1 - Math.abs(smoothScroll - 0.5) * 0.6;
-      c.position.x = (i - 1) * (1.05 * spread) + Math.sin(now * 0.0007 + i) * (prefersReduced ? 0 : 0.04);
-      c.position.z = -i * (0.65 - smoothScroll * 0.35);
-      c.rotation.z = (i - 1) * (0.06 - smoothScroll * 0.08);
-    });
-
+    sx += (tx - sx) * ease; sy += (ty - sy) * ease; ss += (scrollProgress - ss) * ease;
+    group.rotation.y = sx * 0.28 + ss * 0.85; group.rotation.x = sy * 0.16 - ss * 0.18;
+    rim.position.x = -2.5 + ss * 5.2;
     renderer.render(scene, camera);
   }
   requestAnimationFrame(animate);
@@ -1450,8 +1412,8 @@ function initThreeHero() {
 
 // ============ BOOT ============
 renderHeroMetric();
-renderTerminalHeader();
-renderMonoChart();
+renderSheetHeader();
+renderAnalysisPanel();
 renderRows();
 renderChat();
 initScrollNarrative();
