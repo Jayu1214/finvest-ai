@@ -4,11 +4,7 @@ const nextConfig = {
   output: "standalone",
   async redirects() {
     return [
-      {
-        source: "/",
-        destination: "/v3.html",
-        permanent: false,
-      },
+      { source: "/", destination: "/v3.html", permanent: false },
     ];
   },
 };
